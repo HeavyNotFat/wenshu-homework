@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<cn.cqjszx.wenshu.ui.widget.GlassCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="4dp"
+    android:layout_marginVertical="5dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="6dp">
+
+    <TextView
+        android:id="@+id/homeworkTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/homeworkSubtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:textAppearance="@style/TextAppearance.WenShu.Caption" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/homeworkProgress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:max="100"
+        app:trackColor="@color/glass_fill_soft"
+        app:trackCornerRadius="6dp"
+        app:trackStopIndicatorSize="0dp"
+        app:trackThickness="8dp" />
+
+    <TextView
+        android:id="@+id/homeworkStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:fontFeatureSettings="tnum"
+        android:textAppearance="@style/TextAppearance.WenShu.Caption" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="6dp"
+        android:alpha="0.2"
+        android:background="@color/control_outline" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/homeworkScan"
+            style="@style/Widget.WenShu.Button.Action"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/homework_scan"
+            app:icon="@drawable/ic_camera" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/homeworkReport"
+            style="@style/Widget.WenShu.Button.Action"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/homework_report"
+            app:icon="@drawable/ic_assignment" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/homeworkDelete"
+            style="@style/Widget.WenShu.Button.Action.Danger"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/action_delete"
+            app:icon="@drawable/ic_delete" />
+    </LinearLayout>
+</cn.cqjszx.wenshu.ui.widget.GlassCardView>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_import_students"
+        android:title="@string/class_import"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_edit_class"
+        android:title="@string/class_edit_title"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_delete_class"
+        android:title="@string/class_delete"
+        app:showAsAction="never" />
+</menu>

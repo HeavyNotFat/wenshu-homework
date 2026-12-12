@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#A9C6FF</color>
+    <color name="primary_dark">#0B2C6B</color>
+    <color name="on_primary">#002F66</color>
+    <color name="primary_container">#0C3C7E</color>
+    <color name="on_primary_container">#D7E2FF</color>
+
+    <color name="secondary">#7BD8C6</color>
+    <color name="on_secondary">#00382F</color>
+    <color name="secondary_container">#005146</color>
+    <color name="on_secondary_container">#A0F0DE</color>
+
+    <color name="tertiary">#FFB870</color>
+    <color name="on_tertiary">#4A2800</color>
+
+    <color name="surface">#101418</color>
+    <color name="surface_container">#1B2027</color>
+    <color name="on_surface">#E2E6EC</color>
+    <color name="on_surface_variant">#A9B2BE</color>
+    <color name="outline">#3D4753</color>
+    <color name="error">#FFB4AB</color>
+    <color name="on_error">#690005</color>
+    <color name="error_container">#93000A</color>
+    <color name="on_error_container">#FFDAD6</color>
+
+    <color name="success">#7CE38B</color>
+    <color name="warning">#FFC66D</color>
+    <color name="scrim">#B3000000</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+
+    <color name="aurora_base">#0A1020</color>
+    <color name="glass_fill">#24FFFFFF</color>
+    <color name="glass_fill_soft">#1AFFFFFF</color>
+    <color name="glass_fill_strong">#33FFFFFF</color>
+    <color name="glass_fill_top">#2EFFFFFF</color>
+    <color name="glass_fill_bottom">#1AFFFFFF</color>
+    <color name="glass_shade">#33000000</color>
+    <color name="glass_stroke">#33FFFFFF</color>
+    <color name="glass_highlight">#26FFFFFF</color>
+    <color name="glass_shadow">#66000000</color>
+    <color name="control_outline">#97A3B4</color>
+    <color name="button_gradient_start">#4C8DFF</color>
+    <color name="button_gradient_end">#1D4ED8</color>
+    <color name="docs_background">#0F141B</color>
+</resources>
+

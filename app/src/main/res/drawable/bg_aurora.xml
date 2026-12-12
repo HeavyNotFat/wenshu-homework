@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/aurora_base" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.88"
+                android:centerY="0.04"
+                android:endColor="#004C8DFF"
+                android:gradientRadius="320dp"
+                android:startColor="#8A4C8DFF"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.06"
+                android:centerY="0.26"
+                android:endColor="#008B6CFF"
+                android:gradientRadius="280dp"
+                android:startColor="#6E8B6CFF"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.5"
+                android:centerY="1.02"
+                android:endColor="#0038C6B4"
+                android:gradientRadius="360dp"
+                android:startColor="#6E38C6B4"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.2"
+                android:centerY="0.72"
+                android:endColor="#00FF9ECD"
+                android:gradientRadius="240dp"
+                android:startColor="#40FF9ECD"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item>
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/noise"
+            android:tileMode="repeat" />
+    </item>
+</layer-list>

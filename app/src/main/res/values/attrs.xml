@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 主题令牌：换主题即可在玻璃/实体两种表面之间切换 -->
+    <attr name="auroraBackground" format="reference" />
+    <attr name="glassOpaque" format="boolean" />
+
+    <declare-styleable name="GlassCardView">
+        <attr name="glassStrong" format="boolean" />
+        <attr name="glassTopOnly" format="boolean" />
+        <attr name="glassRadius" format="dimension" />
+    </declare-styleable>
+</resources>

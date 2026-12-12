@@ -1,0 +1,306 @@
+package cn.cqjszx.wenshu.ui;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.MenuItem;
+import android.view.View;
+import android.widget.PopupMenu;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.recyclerview.widget.LinearLayoutManager;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import cn.cqjszx.wenshu.R;
+import cn.cqjszx.wenshu.WenShuApp;
+import cn.cqjszx.wenshu.data.entity.ClassSummary;
+import cn.cqjszx.wenshu.data.prefs.AppPrefs;
+import cn.cqjszx.wenshu.data.repo.AppRepository;
+import cn.cqjszx.wenshu.databinding.ActivityMainBinding;
+import cn.cqjszx.wenshu.net.SyncEngine;
+import cn.cqjszx.wenshu.ui.adapter.ClassAdapter;
+
+public class MainActivity extends BaseActivity implements ClassAdapter.Listener {
+
+    private ActivityMainBinding binding;
+    private ClassAdapter adapter;
+    private AppRepository repository;
+    private AppPrefs prefs;
+    private AlertDialog busyDialog;
+    private List<ClassSummary> lastClasses = new ArrayList<>();
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        binding = ActivityMainBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+
+        WenShuApp app = WenShuApp.get();
+        repository = app.repository();
+        prefs = app.prefs();
+
+        binding.toolbar.inflateMenu(R.menu.menu_main);
+        binding.toolbar.setOnMenuItemClickListener(this::onMenuItemClick);
+
+        adapter = new ClassAdapter(this);
+        binding.classList.setLayoutManager(new LinearLayoutManager(this));
+        binding.classList.setAdapter(adapter);
+
+        binding.addClassFab.setOnClickListener(v -> createClass());
+        binding.emptyImportButton.setOnClickListener(v -> startImport());
+        binding.navClasses.setOnClickListener(v -> {
+            binding.classList.smoothScrollToPosition(0);
+            refresh();
+        });
+        binding.heroImport.setOnClickListener(v -> startImport());
+        binding.heroImportButton.setOnClickListener(v -> startImport());
+        binding.navSettings.setOnClickListener(v ->
+                startActivity(new Intent(this, SettingsActivity.class)));
+
+        if (!WenShuApp.get().authManager().isLoggedIn()
+                && !prefs.isAuthSkipped()) {
+            startActivity(new Intent(this, PhoneAuthActivity.class));
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refresh();
+        cn.cqjszx.wenshu.util.AutoSync.request();
+    }
+
+    private void refresh() {
+        repository.listClassSummaries(new cn.cqjszx.wenshu.util.Callback<List<ClassSummary>>() {
+            @Override
+            public void onSuccess(List<ClassSummary> value) {
+                lastClasses = value == null ? new ArrayList<>() : value;
+                adapter.submit(lastClasses);
+                int students = 0;
+                for (ClassSummary summary : lastClasses) {
+                    students += summary.studentCount;
+                }
+                binding.overviewClasses.setText(String.valueOf(lastClasses.size()));
+                binding.overviewStudents.setText(String.valueOf(students));
+                binding.emptyState.setVisibility(lastClasses.isEmpty()
+                        ? View.VISIBLE : View.GONE);
+                binding.classList.setVisibility(lastClasses.isEmpty()
+                        ? View.GONE : View.VISIBLE);
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                Dialogs.showError(MainActivity.this, error);
+            }
+        });
+        repository.pendingSyncCount(new cn.cqjszx.wenshu.util.Callback<Integer>() {
+            @Override
+            public void onSuccess(Integer value) {
+                binding.overviewPending.setText(String.valueOf(value == null ? 0 : value));
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                binding.overviewPending.setText("0");
+            }
+        });
+    }
+
+    private boolean onMenuItemClick(MenuItem item) {
+        int id = item.getItemId();
+        if (id == R.id.action_settings) {
+            startActivity(new Intent(this, SettingsActivity.class));
+            return true;
+        }
+        if (id == R.id.action_sync) {
+            startSync();
+            return true;
+        }
+        if (id == R.id.action_import) {
+            startImport();
+            return true;
+        }
+        if (id == R.id.action_subject_export) {
+            startActivity(new Intent(this, SubjectExportActivity.class));
+            return true;
+        }
+        return false;
+    }
+
+    private void createClass() {
+        Dialogs.promptClass(this, null, (name, grade) -> repository.createClass(name,
+                grade.isEmpty() ? null : grade,
+                new cn.cqjszx.wenshu.util.Callback<Long>() {
+                    @Override
+                    public void onSuccess(Long value) {
+                        toast(getString(R.string.saved));
+                        refresh();
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        Dialogs.showError(MainActivity.this, error);
+                    }
+                }));
+    }
+
+    @Override
+    public void onOpen(ClassSummary item) {
+        Intent intent = new Intent(this, ClassDetailActivity.class);
+        intent.putExtra(ClassDetailActivity.EXTRA_CLASS_ID, item.id);
+        intent.putExtra(ClassDetailActivity.EXTRA_CLASS_NAME, item.name);
+        startActivity(intent);
+    }
+
+    @Override
+    public void onImport(ClassSummary item) {
+        openImport(item.id, item.name);
+    }
+
+    @Override
+    public void onMore(ClassSummary item, View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+        popup.getMenu().add(0, 1, 0, R.string.action_edit);
+        popup.getMenu().add(0, 2, 1, R.string.action_delete);
+        popup.setOnMenuItemClickListener(menuItem -> {
+            if (menuItem.getItemId() == 1) {
+                repository.loadClass(item.id,
+                        new cn.cqjszx.wenshu.util.Callback<cn.cqjszx.wenshu.data.entity.SchoolClass>() {
+                            @Override
+                            public void onSuccess(cn.cqjszx.wenshu.data.entity.SchoolClass value) {
+                                Dialogs.promptClass(MainActivity.this, value, (name, grade) -> {
+                                    value.name = name;
+                                    value.grade = grade.isEmpty() ? null : grade;
+                                    repository.updateClass(value,
+                                            new cn.cqjszx.wenshu.util.Callback<Void>() {
+                                                @Override
+                                                public void onSuccess(Void ignored) {
+                                                    toast(getString(R.string.saved));
+                                                    refresh();
+                                                }
+
+                                                @Override
+                                                public void onError(Throwable error) {
+                                                    Dialogs.showError(MainActivity.this, error);
+                                                }
+                                            });
+                                });
+                            }
+
+                            @Override
+                            public void onError(Throwable error) {
+                                Dialogs.showError(MainActivity.this, error);
+                            }
+                        });
+                return true;
+            }
+            if (menuItem.getItemId() == 2) {
+                Dialogs.confirm(this, getString(R.string.action_delete),
+                        getString(R.string.class_delete_confirm, item.name), () ->
+                                repository.deleteClass(item.id,
+                                        new cn.cqjszx.wenshu.util.Callback<Void>() {
+                                            @Override
+                                            public void onSuccess(Void ignored) {
+                                                toast(getString(R.string.deleted));
+                                                refresh();
+                                            }
+
+                                            @Override
+                                            public void onError(Throwable error) {
+                                                Dialogs.showError(MainActivity.this, error);
+                                            }
+                                        }));
+                return true;
+            }
+            return false;
+        });
+        popup.show();
+    }
+
+    // ------------------------------------------------------------------ 导入
+
+    private void startImport() {
+        if (lastClasses.isEmpty()) {
+            repository.listClassSummaries(
+                    new cn.cqjszx.wenshu.util.Callback<List<ClassSummary>>() {
+                        @Override
+                        public void onSuccess(List<ClassSummary> value) {
+                            if (value == null || value.isEmpty()) {
+                                toast("请先新建班级，再导入学生名单");
+                                createClass();
+                            } else {
+                                lastClasses = value;
+                                chooseClassAndImport();
+                            }
+                        }
+
+                        @Override
+                        public void onError(Throwable error) {
+                            Dialogs.showError(MainActivity.this, error);
+                        }
+                    });
+            return;
+        }
+        chooseClassAndImport();
+    }
+
+    private void chooseClassAndImport() {
+        if (lastClasses.size() == 1) {
+            ClassSummary only = lastClasses.get(0);
+            openImport(only.id, only.name);
+            return;
+        }
+        String[] names = new String[lastClasses.size()];
+        for (int i = 0; i < lastClasses.size(); i++) {
+            names[i] = lastClasses.get(i).name;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.import_choose_class)
+                .setItems(names, (dialog, which) -> {
+                    ClassSummary selected = lastClasses.get(which);
+                    openImport(selected.id, selected.name);
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void openImport(long classId, String className) {
+        Intent intent = new Intent(this, ImportActivity.class);
+        intent.putExtra(ImportActivity.EXTRA_CLASS_ID, classId);
+        intent.putExtra(ImportActivity.EXTRA_CLASS_NAME, className);
+        startActivity(intent);
+    }
+
+    // ------------------------------------------------------------------ 同步
+
+    private void startSync() {
+        if (!prefs.isLoggedIn()) {
+            toast(getString(R.string.sync_need_login));
+            startActivity(new Intent(this, SettingsActivity.class));
+            return;
+        }
+        busyDialog = BusyDialog.show(this, getString(R.string.sync_running));
+        WenShuApp.get().syncEngine().sync(new cn.cqjszx.wenshu.util.Callback<SyncEngine.SyncResult>() {
+            @Override
+            public void onSuccess(SyncEngine.SyncResult value) {
+                BusyDialog.dismiss(busyDialog);
+                toast(getString(R.string.sync_success, value.uploaded, value.downloaded));
+                refresh();
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                BusyDialog.dismiss(busyDialog);
+                toast(getString(R.string.sync_failed,
+                        error.getMessage() == null ? "未知错误" : error.getMessage()));
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        BusyDialog.dismiss(busyDialog);
+        super.onDestroy();
+    }
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>服务器开发文档</title>
+<style>
+  body { margin: 0; padding: 18px; font: 15px/1.6 -apple-system, "Noto Sans SC", sans-serif;
+         color: #172033; background: #f6f8fc; }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 22px 0 6px; color: #1f4fd8; }
+  p, li { margin: 4px 0; color: #3a455a; }
+  code { background: #e9eefb; padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+  pre { background: #101728; color: #dbe6ff; padding: 10px; border-radius: 9px;
+        overflow-x: auto; font-size: 13px; }
+  .muted { color: #6b7690; font-size: 13px; }
+  body.dark { color: #dbe4f2; background: #0f141b; }
+  body.dark h2 { color: #8fb4ff; }
+  body.dark p, body.dark li { color: #b7c2d4; }
+  body.dark code { background: #1b2433; color: #d5e2ff; }
+  body.dark pre { background: #05080d; color: #cfe0ff; }
+  body.dark .muted { color: #8794aa; }
+</style>
+</head>
+<body>
+<h1>文枢服务端</h1>
+<p class="muted">PHP 8.5 · MySQL 5.7 · Redis 7.4 · https://wenshu.cqjszx.cn/api/v1</p>
+
+<h2>部署</h2>
+<pre>入口  /www/wwwroot/wenshu.cqjszx.cn/api/index.php
+配置  api/config.php（640）
+库    wenshu_cqjszx_cn
+Redis 127.0.0.1:6379</pre>
+
+<h2>鉴权</h2>
+<pre>Authorization: Bearer &lt;token&gt;
+token = HMAC-SHA256，30 天</pre>
+
+<h2>登录</h2>
+<pre>POST /auth/sms/send      {"phone":"1300001111"}
+POST /auth/sms/verify    {"phone":"1300001111","code":"123456"}
+POST /auth/pnvs/login    {"token":"..."}</pre>
+
+<h2>同步</h2>
+<pre>POST /sync/push    AES-256-GCM 信封
+GET  /sync/pull?since=cursor</pre>
+
+<h2>学科 / 作业名称</h2>
+<pre>GET  /presets
+POST /presets  {"subjects":["数学"],"homeworkNames":["练习册"]}</pre>
+
+<h2>字段与约定</h2>
+<ul>
+  <li>请求与响应统一使用 UTF-8 JSON；除登录接口外都要带 <code>Authorization: Bearer &lt;token&gt;</code>。</li>
+  <li><code>token</code> 用 HMAC-SHA256 签名，30 天有效；<code>401</code> 表示 token 失效，客户端会清空本地登录态。</li>
+  <li><code>sync/push</code> 的业务数据放在 AES-256-GCM 信封的 <code>ct</code> 里，服务端只保存密文、IV、设备 ID 和同步游标。</li>
+  <li><code>sync/pull?since=</code> 使用上次响应里的 <code>cursor</code>；按远程 ID 合并，重复推送不会重复入库。</li>
+  <li><code>presets</code> 只同步学科和作业名称，不包含学生姓名、学号等个人信息。</li>
+</ul>
+
+<h2>信封字段</h2>
+<pre>v=1  alg=AES-256-GCM  kid=口令标识
+iv      12 字节随机数（Base64URL）
+ct      密文 + 16 字节 GCM tag
+sha256  明文 JSON 的 SHA-256
+ts      发送时间（秒）</pre>
+
+<h2>导出文件</h2>
+<pre>POST /exports   加密信封上传导出的 xlsx
+成功返回        {"remoteId":"e-1","url":"https://.../e-1.xlsx"}</pre>
+
+<h2>错误码</h2>
+<ul>
+  <li>401 未登录 / 403 无权限</li>
+  <li>429 限频 / 503 短信或号码认证未配置</li>
+</ul>
+</body>
+</html>
