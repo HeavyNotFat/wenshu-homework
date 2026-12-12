@@ -46,6 +46,9 @@ public class SettingsActivity extends BaseActivity {
         binding.wifiOnlySyncSwitch.setChecked(prefs.isWifiOnlySync());
         binding.wifiOnlySyncSwitch.setOnCheckedChangeListener(
                 (buttonView, isChecked) -> prefs.setWifiOnlySync(isChecked));
+        binding.autoUploadSwitch.setChecked(prefs.isAutoUpload());
+        binding.autoUploadSwitch.setOnCheckedChangeListener(
+                (buttonView, isChecked) -> prefs.setAutoUpload(isChecked));
         binding.scanSoundSwitch.setChecked(prefs.isScanSoundEnabled());
         binding.scanSoundSwitch.setOnCheckedChangeListener(
                 (buttonView, isChecked) -> prefs.setScanSoundEnabled(isChecked));
@@ -139,6 +142,7 @@ public class SettingsActivity extends BaseActivity {
             public void onSuccess(SyncEngine.SyncResult value) {
                 BusyDialog.dismiss(busyDialog);
                 toast(getString(R.string.sync_success, value.uploaded, value.downloaded));
+                WenShuApp.get().retryPendingUploads();
                 refreshStatus();
             }
 

@@ -21,6 +21,7 @@ public final class AppPrefs {
     private static final String KEY_DISPLAY_NAME = "display_name";
     private static final String KEY_LAST_SYNC = "last_sync_at";
     private static final String KEY_AUTO_SYNC = "auto_sync";
+    private static final String KEY_AUTO_UPLOAD = "auto_upload";
     private static final String KEY_WIFI_ONLY_SYNC = "wifi_only_sync";
     private static final String KEY_SCAN_SOUND = "scan_sound";
     private static final String KEY_SCAN_VIBRATION = "scan_vibration";
@@ -176,6 +177,15 @@ public final class AppPrefs {
 
     public void setAutoSync(boolean value) {
         prefs.edit().putBoolean(KEY_AUTO_SYNC, value).apply();
+    }
+
+    /** 导出后是否自动上传到云存储空间；关闭后仍可在导出完成页手动上传。 */
+    public boolean isAutoUpload() {
+        return prefs.getBoolean(KEY_AUTO_UPLOAD, true);
+    }
+
+    public void setAutoUpload(boolean value) {
+        prefs.edit().putBoolean(KEY_AUTO_UPLOAD, value).apply();
     }
 
     /** 自动同步只在 Wi-Fi 下执行，避免消耗老师的移动流量；手动同步不受限制。 */

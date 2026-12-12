@@ -370,6 +370,7 @@ public class QrSheetActivity extends BaseActivity {
                 repository.executors().main(() -> {
                     dismissBusy();
                     toast(getString(R.string.qr_export_done, uri.toString()));
+                    uploadExport(uri, sheetBaseName() + ".pdf");
                     cn.cqjszx.wenshu.util.ShareUtils.shareFile(QrSheetActivity.this, uri,
                             "application/pdf", getString(R.string.qr_title));
                 });
@@ -394,12 +395,14 @@ public class QrSheetActivity extends BaseActivity {
                 Bitmap bitmap = renderer.renderPage(
                         QrSheetPdfExporter.slice(entries, layout, page), layout, page, pageCount,
                         title());
+                String displayName = fileName("第" + (page + 1) + "页") + ".png";
                 Uri uri = MediaStoreExport.savePng(this, bitmap,
                         fileName("第" + (page + 1) + "页"));
                 bitmap.recycle();
                 repository.executors().main(() -> {
                     dismissBusy();
                     toast(getString(R.string.qr_export_done, uri.toString()));
+                    uploadExport(uri, displayName);
                 });
             } catch (Throwable error) {
                 repository.executors().main(() -> {
@@ -409,6 +412,25 @@ public class QrSheetActivity extends BaseActivity {
                 });
             }
         });
+    }
+
+    /** 二维码 PDF/图片导出后按设置自动上云，失败只提示不打断分享。 */
+    private void uploadExport(Uri uri, String displayName) {
+        cn.cqjszx.wenshu.cloud.ExportUploader.uploadAfterExport(uri, displayName,
+                className, new cn.cqjszx.wenshu.util.Callback<String>() {
+                    @Override
+                    public void onSuccess(String value) {
+                        if (value != null && !value.isEmpty()) {
+                            toast(value);
+                        }
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        toast(error == null || error.getMessage() == null
+                                ? getString(R.string.export_failed) : error.getMessage());
+                    }
+                });
     }
 
     private String sheetBaseName() {

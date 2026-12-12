@@ -77,6 +77,19 @@ public final class MediaStoreExport {
         return writeContent(context, values, stream -> stream.write(bytes));
     }
 
+    /** 云端下载：MIME 与文件名由服务端记录决定，统一写入「下载/文枢」。 */
+    public static Uri saveBinary(Context context, String displayName, String mimeType,
+                                 byte[] bytes) throws IOException {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, ensureSuffix(displayName, ""));
+        values.put(MediaStore.Downloads.MIME_TYPE,
+                mimeType == null || mimeType.isEmpty() ? XLSX_MIME : mimeType);
+        values.put(MediaStore.Downloads.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER);
+        values.put(MediaStore.Downloads.IS_PENDING, 1);
+        return writeContent(context, values, stream -> stream.write(bytes));
+    }
+
     private interface StreamWriter {
         void write(OutputStream stream) throws IOException;
     }

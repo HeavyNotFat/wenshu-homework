@@ -152,6 +152,14 @@
         <item name="android:textColor">@color/on_surface_variant</item>
     </style>
 
+    <!-- 底部导航计数徽标：只有 14dp 高，去掉字体额外内边距才能垂直居中 -->
+    <style name="TextAppearance.WenShu.Badge" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">9sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/on_primary</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
     <style name="TextAppearance.WenShu.Metric" parent="TextAppearance.Material3.HeadlineMedium">
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/on_surface</item>

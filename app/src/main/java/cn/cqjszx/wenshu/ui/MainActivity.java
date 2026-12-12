@@ -20,8 +20,11 @@ import cn.cqjszx.wenshu.data.repo.AppRepository;
 import cn.cqjszx.wenshu.databinding.ActivityMainBinding;
 import cn.cqjszx.wenshu.net.SyncEngine;
 import cn.cqjszx.wenshu.ui.adapter.ClassAdapter;
+import cn.cqjszx.wenshu.util.AppExecutors;
 
 public class MainActivity extends BaseActivity implements ClassAdapter.Listener {
+
+    private static final long CLOUD_BADGE_INTERVAL_MS = 20_000L;
 
     private ActivityMainBinding binding;
     private ClassAdapter adapter;
@@ -29,6 +32,7 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
     private AppPrefs prefs;
     private AlertDialog busyDialog;
     private List<ClassSummary> lastClasses = new ArrayList<>();
+    private long cloudBadgeAt;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,8 +59,7 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
         });
         binding.heroImport.setOnClickListener(v -> startImport());
         binding.heroImportButton.setOnClickListener(v -> startImport());
-        binding.navSettings.setOnClickListener(v ->
-                startActivity(new Intent(this, SettingsActivity.class)));
+        binding.navCloud.setOnClickListener(v -> openCloudFiles());
 
         if (!WenShuApp.get().authManager().isLoggedIn()
                 && !prefs.isAuthSkipped()) {
@@ -105,6 +108,51 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
                 binding.overviewPending.setText("0");
             }
         });
+        refreshCloudBadge();
+    }
+
+    /** 云空间入口在底部 hero 栏，徽标显示账号下的文件数，失败时保持原样不打扰首页。 */
+    private void refreshCloudBadge() {
+        if (!prefs.isLoggedIn()) {
+            binding.navCloudBadge.setVisibility(View.GONE);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - cloudBadgeAt < CLOUD_BADGE_INTERVAL_MS) {
+            return;
+        }
+        cloudBadgeAt = now;
+        AppExecutors executors = WenShuApp.get().executors();
+        executors.disk(() -> {
+            int fileCount;
+            try {
+                fileCount = WenShuApp.get().cloudFiles().storage().fileCount;
+            } catch (Throwable error) {
+                return;
+            }
+            int count = fileCount;
+            executors.main(() -> showCloudBadge(count));
+        });
+    }
+
+    private void showCloudBadge(int fileCount) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (fileCount <= 0) {
+            binding.navCloudBadge.setVisibility(View.GONE);
+            return;
+        }
+        binding.navCloudBadge.setText(fileCount > 99 ? "99+" : String.valueOf(fileCount));
+        binding.navCloudBadge.setContentDescription(
+                getString(R.string.cloud_badge_desc, fileCount));
+        binding.navCloudBadge.setVisibility(View.VISIBLE);
+    }
+
+    private void openCloudFiles() {
+        // 回到首页时立即刷新徽标，避免刚删完文件还显示旧数量
+        cloudBadgeAt = 0L;
+        startActivity(new Intent(this, CloudFilesActivity.class));
     }
 
     private boolean onMenuItemClick(MenuItem item) {

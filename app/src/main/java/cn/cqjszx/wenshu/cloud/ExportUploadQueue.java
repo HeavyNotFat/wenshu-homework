@@ -51,6 +51,26 @@ public final class ExportUploadQueue {
         return readAll();
     }
 
+    /** 上传成功后按记录 ID 移除；ID 是入队时生成的 UUID。 */
+    public synchronized void remove(String id) {
+        if (id == null || id.isEmpty()) {
+            return;
+        }
+        List<ExportRecord> records = readAll();
+        List<ExportRecord> kept = new ArrayList<>(records.size());
+        boolean changed = false;
+        for (ExportRecord record : records) {
+            if (id.equals(record.id)) {
+                changed = true;
+            } else {
+                kept.add(record);
+            }
+        }
+        if (changed) {
+            writeAll(kept);
+        }
+    }
+
     public synchronized int size() {
         return readAll().size();
     }

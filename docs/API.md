@@ -150,16 +150,17 @@ python tools/wenshu_cloud.py --xlsx roster.xlsx --base-url http://127.0.0.1:8787
 
 此命令使用 Mock 服务的账号密码入口。仓库内 PHP 服务实现了短信和运营商登录；报表上传接口尚未接入。
 
-## 4. 报表上传（预留接口）
+## 4. 云存储（导出文件上传）
 
-导出完成页目前可以分享文件。点击「同步到云端」只会把文件信息加入 App 私有目录中的待上传队列；文件尚未上传，服务端也没有 `/api/v1/exports` 路由。
+导出完成的报表、二维码 PDF/PNG 会自动上传到云存储空间（设置里可关），成功后从本机待上传队列移除。
+服务端把文件写在站点目录 `storage/` 下，该目录在 nginx 上整段拒绝访问，因此**没有任何公开下载地址**；
+列表与下载都要带登录令牌，且只能取到自己账号的文件。
 
-以下是后续接入时可用的接口草案，不代表线上服务当前支持：
+### 4.1 上传（加密信封）
 
 ```http
-POST /api/v1/exports
+POST /api/v1/files
 Authorization: Bearer <token>
-Content-Type: application/json
 ```
 
 请求体沿用同步信封（`encrypted: true`），明文结构：
@@ -170,11 +171,14 @@ Content-Type: application/json
   "export": {
     "displayName": "文枢-12班-数学练习册-收缴统计.xlsx",
     "sizeBytes": 20480,
-    "classRemoteId": "c-9f1",
-    "homeworkRemoteId": "h-1",
+    "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "category": "excel",
+    "className": "初二(12)班",
     "title": "数学练习册 P32",
     "createdAt": 1765500000000,
-    "contentSha256": "文件内容 SHA-256"
+    "contentSha256": "文件内容 SHA-256",
+    "source": "android",
+    "deviceName": "HUAWEI MatePad"
   },
   "file": {
     "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -186,10 +190,36 @@ Content-Type: application/json
 成功响应：
 
 ```json
-{ "remoteId": "e-1", "url": "https://wenshu.cqjszx.cn/files/e-1.xlsx" }
+{"ok": true,
+ "file": {"remoteId": "e-1", "displayName": "...", "sizeBytes": 20480, "mime": "...",
+          "category": "excel", "contentSha256": "...", "className": "...", "title": "...",
+          "deviceName": "...", "source": "android", "createdAt": 1765500000000,
+          "downloadCount": 0},
+ "storage": {"usedBytes": 20480, "quotaBytes": 536870912, "fileCount": 1,
+             "globalUsedBytes": 20480, "globalQuotaBytes": 4294967296}}
 ```
 
-上传成功后客户端应把该条记录从本地待上传队列移除；失败则保留以便重试。
+单文件上限 24MB（Base64 解码后），超过账号配额返回 `413`。上传失败时客户端把记录留在
+`filesDir/export_uploads.tsv` 队列里，下次启动或同步成功后重试。
+
+### 4.2 列表 / 下载 / 删除
+
+```http
+GET  /api/v1/files?limit=100&category=excel&q=关键词
+GET  /api/v1/storage
+GET  /api/v1/files/{remoteId}/download
+POST /api/v1/files/{remoteId}/delete
+```
+
+列表按 `createdAt` 倒序，只返回当前账号未删除的文件；下载返回文件字节，文件名放在
+`Content-Disposition` 里；删除是软删除并移除磁盘文件。跨账号访问统一返回 404。
+
+### 4.3 预设同步
+
+```http
+GET  /api/v1/presets
+POST /api/v1/presets    {"subjects": ["数学"], "homeworkNames": ["练习册 P32"]}
+```
 
 ## 5. 手机号认证接口
 

@@ -73,6 +73,11 @@ public class ExportActivity extends BaseActivity {
         binding.syncButton.setOnClickListener(v -> syncToCloud());
         binding.finishButton.setOnClickListener(v -> finish());
         refreshPendingStatus();
+        // 导出的报表默认直接进云端；关掉自动上传时保留按钮由老师手动点
+        WenShuApp app = WenShuApp.get();
+        if (app.prefs().isAutoUpload() && app.prefs().isLoggedIn()) {
+            syncToCloud();
+        }
     }
 
     private void syncToCloud() {

@@ -91,6 +91,10 @@ public final class AutoSync {
             @Override
             public void onSuccess(SyncEngine.SyncResult value) {
                 // 自动同步不打扰用户，首页/设置页刷新时自然看到结果
+                WenShuApp windowApp = WenShuApp.get();
+                if (windowApp != null) {
+                    windowApp.retryPendingUploads();
+                }
             }
 
             @Override

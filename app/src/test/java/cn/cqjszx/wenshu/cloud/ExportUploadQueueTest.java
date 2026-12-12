@@ -71,6 +71,22 @@ public class ExportUploadQueueTest {
     }
 
     @Test
+    public void removeByRecordIdKeepsOthers() {
+        ExportUploadQueue queue = new ExportUploadQueue(
+                new File(folder.getRoot(), "remove.tsv"));
+        ExportRecord first = ExportRecord.create("content://a/1", "a.xlsx", 1L, 1L, 1L, "a");
+        ExportRecord second = ExportRecord.create("content://a/2", "b.xlsx", 1L, 1L, 1L, "b");
+        queue.enqueue(first);
+        queue.enqueue(second);
+        queue.remove(first.id);
+        List<ExportRecord> records = queue.list();
+        assertEquals(1, records.size());
+        assertEquals(second.id, records.get(0).id);
+        queue.remove("not-exist");
+        assertEquals(1, queue.list().size());
+    }
+
+    @Test
     public void corruptedLinesAreSkipped() throws Exception {
         File file = new File(folder.getRoot(), "broken.tsv");
         Files.write(file.toPath(), ("# header\nnot-a-record\n"

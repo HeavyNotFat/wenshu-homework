@@ -152,6 +152,7 @@ public class SubjectExportActivity extends BaseActivity {
                                     SubjectExportActivity.this, name, bytes);
                             binding.exportStatus.setText(getString(
                                     R.string.subject_export_done, name + ".xlsx"));
+                            uploadExport(uri, name + ".xlsx", subject);
                             share(uri);
                         } catch (Exception error) {
                             binding.exportStatus.setText(message(error));
@@ -162,6 +163,27 @@ public class SubjectExportActivity extends BaseActivity {
                     public void onError(Throwable error) {
                         BusyDialog.dismiss(busyDialog);
                         binding.exportStatus.setText(message(error));
+                    }
+                });
+    }
+
+    /** 科目统计导出后按设置自动上云；失败把原因补到状态文本里。 */
+    private void uploadExport(Uri uri, String displayName, String subject) {
+        cn.cqjszx.wenshu.cloud.ExportUploader.uploadAfterExport(uri, displayName, subject,
+                new Callback<String>() {
+                    @Override
+                    public void onSuccess(String value) {
+                        if (value != null && !value.isEmpty()) {
+                            binding.exportStatus.setText(getString(
+                                    R.string.subject_export_done, displayName) + " · " + value);
+                        }
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        String message = error == null || error.getMessage() == null
+                                ? getString(R.string.export_failed) : error.getMessage();
+                        binding.exportStatus.setText(message);
                     }
                 });
     }

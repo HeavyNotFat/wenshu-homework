@@ -168,6 +168,12 @@
                     android:layout_height="wrap_content"
                     android:text="@string/settings_wifi_only" />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/autoUploadSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/cloud_auto_upload" />
+
                 <TextView
                     android:id="@+id/syncStatus"
                     android:layout_width="match_parent"

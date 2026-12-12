@@ -7,9 +7,8 @@ import cn.cqjszx.wenshu.util.Callback;
 /**
  * 导出文件上云的接口。
  *
- * <p>真实后端接入前由 {@link PendingExportCloudApi} 实现：把请求写入本地队列，
- * 页面提示「待上传」。接入时新增一个实现（走 {@code POST /api/v1/exports}），
- * 再把 {@code WenShuApp.exportCloudApi()} 换掉即可，页面与调用方无需改动。
+ * <p>线上实现见 {@link HttpExportCloudApi}：登录后直接上传到 {@code POST /api/v1/files}，
+ * 失败时退回本地待上传队列；导出完成页与各导出入口都只依赖本接口。
  */
 public interface ExportCloudApi {
 

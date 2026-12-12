@@ -6,8 +6,9 @@ import java.io.File;
 
 import cn.cqjszx.wenshu.auth.AuthManager;
 import cn.cqjszx.wenshu.auth.CarrierAuth;
+import cn.cqjszx.wenshu.cloud.CloudFilesClient;
 import cn.cqjszx.wenshu.cloud.ExportCloudApi;
-import cn.cqjszx.wenshu.cloud.PendingExportCloudApi;
+import cn.cqjszx.wenshu.cloud.HttpExportCloudApi;
 import cn.cqjszx.wenshu.crypto.QrCrypto;
 import cn.cqjszx.wenshu.data.db.AppDatabase;
 import cn.cqjszx.wenshu.data.prefs.AppPrefs;
@@ -28,7 +29,8 @@ public class WenShuApp extends Application {
     private AppExecutors executors;
     private AppRepository repository;
     private SyncEngine syncEngine;
-    private ExportCloudApi exportCloudApi;
+    private HttpExportCloudApi exportCloudApi;
+    private CloudFilesClient cloudFiles;
     private AuthManager authManager;
     private PresetStore presetStore;
 
@@ -46,11 +48,13 @@ public class WenShuApp extends Application {
         syncEngine = new SyncEngine(repository, database, prefs, executors);
         authManager = new AuthManager(prefs, executors);
         presetStore = new PresetStore(this);
+        cloudFiles = new CloudFilesClient(prefs);
         // 阿里云号码认证要求启动阶段完成 setAuthSDKInfo；未放 AAR/密钥时内部自动跳过
         CarrierAuth.preload(this);
-        // 导出文件上云的接口先留桩：真实接口接入时替换这一行的实现即可
-        exportCloudApi = new PendingExportCloudApi(
-                new File(getFilesDir(), EXPORT_QUEUE_FILE), executors);
+        exportCloudApi = new HttpExportCloudApi(this, prefs, executors,
+                new File(getFilesDir(), EXPORT_QUEUE_FILE));
+        // 上次没传完的导出文件在这里补传一次
+        executors.disk(exportCloudApi::retryPending);
         // 密钥派生要跑 6 万次 PBKDF2，提前在后台算好，避免首次进扫码页时卡主线程
         executors.light(this::qrCrypto);
         AutoSync.startPeriodic();
@@ -83,6 +87,21 @@ public class WenShuApp extends Application {
 
     public ExportCloudApi exportCloudApi() {
         return exportCloudApi;
+    }
+
+    public HttpExportCloudApi exportUploads() {
+        return exportCloudApi;
+    }
+
+    public CloudFilesClient cloudFiles() {
+        return cloudFiles;
+    }
+
+    /** 同步成功后顺手补传上次没传完的导出文件。 */
+    public void retryPendingUploads() {
+        if (exportCloudApi != null) {
+            exportCloudApi.retryPending();
+        }
     }
 
     public AuthManager authManager() {

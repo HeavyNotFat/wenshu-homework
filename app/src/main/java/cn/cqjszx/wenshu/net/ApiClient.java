@@ -78,7 +78,7 @@ public class ApiClient {
     }
 
     /** 明文 JSON 封装成加密信封；字段与服务端约定见 docs/API.md。 */
-    private JSONObject seal(JSONObject plain) throws SyncException {
+    public JSONObject seal(JSONObject plain) throws SyncException {
         byte[] bytes = plain.toString().getBytes(StandardCharsets.UTF_8);
         SyncEnvelope.Encrypted encrypted = envelope.encrypt(bytes);
         try {
@@ -95,6 +95,51 @@ public class ApiClient {
             return body;
         } catch (JSONException e) {
             throw new SyncException("封装同步数据失败", e);
+        }
+    }
+
+    /** 通用 JSON 请求，供云存储等新接口复用同一套令牌与错误处理。 */
+    public JSONObject call(String method, String path, JSONObject body) throws SyncException {
+        return request(method, path, body, true);
+    }
+
+    /** 二进制下载：云存储的文件正文不能当 JSON 解析。 */
+    public byte[] download(String path) throws SyncException {
+        java.net.HttpURLConnection connection = null;
+        try {
+            java.net.URL url = new java.net.URL(baseUrl + path);
+            connection = (java.net.HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(60_000);
+            connection.setRequestProperty("Accept", "application/octet-stream");
+            connection.setRequestProperty("X-Device-Id", deviceId);
+            connection.setRequestProperty("X-Client-Version", "wenshu-android/1.0");
+            if (!token.isEmpty()) {
+                connection.setRequestProperty("Authorization", "Bearer " + token);
+            }
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                String text = readBody(connection.getErrorStream());
+                throw new SyncException(errorMessage(status, text), status);
+            }
+            try (InputStream inputStream = connection.getInputStream();
+                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = inputStream.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+                return out.toByteArray();
+            }
+        } catch (SyncException error) {
+            throw error;
+        } catch (IOException error) {
+            throw new SyncException("网络请求失败：" + error.getMessage(), error);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
     }
 
