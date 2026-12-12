@@ -1,44 +1,35 @@
-# 文枢服务端（PHP + MySQL + Redis）
+# 服务端部署与运维
 
-## 架构
+线上 API 地址为 `https://wenshu.cqjszx.cn/api/v1/`，入口由 nginx 转给 PHP-FPM。当前环境使用 PHP 8.5、MySQL 5.7 和 Redis 7。
 
-- Web：`https://wenshu.cqjszx.cn/api/v1/*`
-- 入口：`/www/wwwroot/wenshu.cqjszx.cn/api/index.php`（PHP 8.5，opcache 已开）
-- 配置：同目录 `config.php`（640，nginx 显式 404，不对外）
-- 数据库：MySQL 5.7，库 `wenshu_cqjszx_cn`，用户 `wenshu_cqjszx_cn`（仅本机）
-- 缓存/验证码：Redis 7.4.7，`127.0.0.1:6379`，键前缀 `wenshu:`；由宝塔软件商店安装，
-  路径 `/www/server/redis`，服务名 `redis`，面板可直接管理
-- 反向代理：`/www/server/panel/vhost/nginx/extension/wenshu.cqjszx.cn/api.conf`
-- 阿里云 AccessKey 只写在 `config.php`，不下发客户端
+## 配置与数据
 
-## 表结构
+部署目录中的 `api/config.php` 保存数据库、Redis、令牌签名、同步口令和阿里云配置。可参考仓库里的 `server/php/config.example.php`；真实配置不要提交。线上 `sms.dev_code` 应留空。
 
-`users`、`sms_codes`、`classes`、`students`、`homeworks`、`submissions`，首次请求自动 `CREATE TABLE IF NOT EXISTS`。
+服务端收到同步请求后会用共享口令解密，再将班级、学生、作业和收缴记录写入 MySQL。短信验证码由阿里云发送并核验；Redis 保存手机号的发送冷却标记，键前缀为 `wenshu:`。
 
-## 接口
+首次 API 请求会创建 `users`、`sms_codes`、`classes`、`students`、`homeworks`、`submissions`、`subjects` 和 `homework_names` 等表。接口字段见[API 文档](../docs/API.md)。
 
-见 `docs/API.md` 第 5 节；同步接口沿用 AES-256-GCM 信封，服务端只存密文批次解密后的业务行。
-
-## 运维
+## 常用检查
 
 ```bash
-# 健康检查
+# 服务健康状态
 curl https://wenshu.cqjszx.cn/api/v1/health
 
-# 重启 PHP（改配置后必须，opcache 关闭了时间戳校验）
+# 修改配置后重启 PHP-FPM
 /etc/init.d/php-fpm-85 restart
 
-# 查看数据库
+# 连接生产数据库
 mysql --socket=/tmp/mysql.sock -u wenshu_cqjszx_cn -p -D wenshu_cqjszx_cn
 
-# Redis
+# 查看 Redis 中的文枢键
 redis-cli --scan --pattern 'wenshu:*'
 ```
 
-## 短信与取号
+## 阿里云登录服务
 
-- 短信：`dypnsapi SendSmsVerifyCode` / `CheckSmsVerifyCode`，赠送签名「恒创联众科技」、
-  模板 `100001`，变量 `code`、`min`（5 分钟）
-- 一键登录：`dypnsapi GetMobile`
-- RAM 用户权限已通，真实短信已成功下发
-- `config.php` 中 `sms.dev_code` 仅供本地联调，线上必须为空
+- 短信验证码由 `dypnsapi` 的 `SendSmsVerifyCode` 发送，并由 `CheckSmsVerifyCode` 核验。
+- 一键登录由 `GetMobile` 将运营商 token 换成手机号。
+- AccessKey 只放在服务端配置中。生产环境不要设置 `sms.dev_code`。
+
+客户端接入步骤见[手机号登录说明](../docs/AUTH.md)。

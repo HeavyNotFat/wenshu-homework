@@ -1,29 +1,27 @@
-# 文枢 · 云端同步接口约定
+# 云端 API
 
-客户端（Android）、命令行工具（`tools/wenshu_cloud.py`）和参考服务端（`tools/mock_server.py`）
-共用这一份契约。基地址由「设置 → 云端地址」配置，默认 `https://wenshu.cqjszx.cn`。
-线上实现为 PHP 8.5 + MySQL 5.7 + Redis 7，部署说明见 `server/README.md`。
+Android 客户端、`tools/wenshu_cloud.py` 和 `tools/mock_server.py` 共用这份接口约定。线上基地址是 `https://wenshu.cqjszx.cn`；开发时可在 App 设置里改成 Mock 服务地址。线上服务由 PHP、MySQL 和 Redis 组成，部署方式见[服务端说明](../server/README.md)。
 
 ## 通用约定
 
-- 传输：HTTPS（`wenshu.cqjszx.cn` 同时允许 HTTP，便于内网联调）。
-- 编码：`application/json; charset=utf-8`。
-- 鉴权：除登录外均需 `Authorization: Bearer <token>`。
-- 设备标识：请求头 `X-Device-Id`，客户端首次启动生成并持久化。
-- 版本：请求头 `X-Client-Version: wenshu-android/1.0`。
+- 生产环境使用 HTTPS。本地 Mock 服务可通过 HTTP 联调。
+- 请求和响应使用 `application/json; charset=utf-8`。
+- 除健康检查和认证接口外，其他接口都需要 `Authorization: Bearer <token>`。
+- 客户端生成并持久化 `X-Device-Id`，后续请求复用该标识。
+- Android 请求带 `X-Client-Version: wenshu-android/1.0`。
 
-## 1. 登录
+## 登录
 
-登录已改为手机号验证码 / 运营商一键登录，不再支持账号密码，接口见第 5 节。
+线上登录使用短信验证码或运营商一键登录，不提供账号密码登录。请求字段见[手机号认证接口](#5-手机号认证接口)。Mock 服务另保留账号密码入口，仅供命令行工具联调。
 
-## 2. 推送变更（加密）
+## 1. 推送变更（加密）
 
 ```http
 POST /api/v1/sync/push
 Authorization: Bearer <token>
 ```
 
-请求体是**加密信封**，服务端用共享口令解封后才能读到业务数据：
+请求体是加密信封。服务端用同一共享口令解封，再把记录写入 MySQL 业务表；数据库中的同步数据可由服务端读取。
 
 ```json
 {
@@ -70,18 +68,18 @@ Authorization: Bearer <token>
 ```
 
 - 客户端先推班级，再推学生/作业，最后推收缴记录；父级没有 `remoteId` 时本轮跳过，下一轮重试。
-- `clientId` 用于幂等去重，服务端应当把它映射到自己的 `remoteId`。
-- 删除用 `deleted: true` 表示，客户端侧是软删除。
+- `clientId` 是客户端记录的本地标识。服务端在响应 `ids` 中返回对应的 `remoteId`，客户端据此回填本地记录。
+- 删除用 `deleted: true` 表示，客户端和服务端都保留软删除记录。
 
 成功响应：
 
 ```json
 {
-  "accepted": { "classes": 1, "students": 62, "homeworks": 0, "submissions": 0 },
+  "accepted": { "classes": 1, "students": 1, "homeworks": 1, "submissions": 1 },
   "ids": {
     "classes": { "device:1": "c-9f1" },
     "students": { "device:1000": "s-001" },
-    "homeworks": {}
+    "homeworks": { "device:2": "h-1" }
   }
 }
 ```
@@ -89,7 +87,7 @@ Authorization: Bearer <token>
 `ids` 是「客户端 ID → 远程 ID」的映射，客户端据此回填本地记录的 `remoteId`。
 若服务端拒绝解密（口令不一致），返回 `400 {"message": "解密失败：..."}`。
 
-## 3. 拉取增量
+## 2. 拉取增量
 
 ```http
 GET /api/v1/sync/pull?since=<毫秒时间戳>&deviceId=<设备 UUID>
@@ -120,49 +118,43 @@ Authorization: Bearer <token>
 }
 ```
 
-- `cursor` 由服务端给出，客户端下次拉取时作为 `since`。
-- 响应也可以是加密信封（带 `encrypted: true` 与 `iv`/`ct`），客户端会自动解封，便于以后收紧传输要求。
+- `cursor` 由服务端返回，客户端下次拉取时作为 `since`。
+- 当前 PHP 实现按 `since` 筛选班级、学生和作业；收缴记录每次都全量返回。
+- 线上服务当前直接返回 JSON。客户端也支持 `encrypted: true` 的响应，并会用同步密钥解密 `iv` 和 `ct`。
 
-## 加解密算法（必须与客户端一致）
+## 3. 加密格式
 
-| 项目 | 取值 |
-| --- | --- |
-| 口令 | 学校共享口令，默认内置（可在设置中修改） |
-| 密钥派生 | `PBKDF2-HMAC-SHA256(secret, salt="wenshu.cloud.v1." + kid, 60000 次, 32 字节)` |
-| 加密 | `AES-256-GCM`，随机 12 字节 IV，16 字节 tag 附在密文尾部 |
-| AAD | `wenshu.sync.v1|<kid>` |
-| 编码 | Base64URL 无填充 |
+- 共享口令：App 设置中的二维码密钥；服务端配置同一口令。
+- 同步密钥：`PBKDF2-HMAC-SHA256(secret, salt="wenshu.cloud.v1." + kid, 60000 次, 32 字节)`。
+- 加密：`AES-256-GCM`，随机 12 字节 IV，16 字节认证标签附在密文尾部。
+- 附加认证数据：`wenshu.sync.v1|<kid>`。
+- 二进制字段使用无填充的 Base64URL 编码。
 
-二维码载荷使用**另一把**由同一口令派生的密钥（salt 前缀 `wenshu.qr.v1.`），
-两套密钥做了域分离，泄露其一不会连带另一套。
+二维码使用同一口令，但 salt 前缀是 `wenshu.qr.v1.`，派生密钥与同步密钥不同。两把密钥仍依赖同一口令；口令泄露时，两者都需要更换。
 
-二维码二进制布局：`version(1) | keyId(1) | nonce(12) | AES-GCM 密文+tag`，
-明文为 `版本 \t 机构标识 \t 学号 \t 生成时间(秒)`。
+二维码载荷布局：`version(1) | keyId(1) | nonce(12) | AES-GCM 密文 + tag`。明文为 `版本 \t 机构标识 \t 学号 \t 生成时间(秒)`。
 
 ## 参考实现
 
 ```bash
-# 共享口令不入仓库：通过环境变量或 --secret 传入
+# 在本机设置共享口令，不要把真实口令写入脚本或仓库
 export WENSHU_SECRET='<共享口令>'
 
-# 本地起一个参考服务端（只监听 127.0.0.1）
+# 启动只监听 127.0.0.1 的 Mock 服务
 python tools/mock_server.py --port 8787 --db dist/cloud.db --secret "$WENSHU_SECRET"
 
-# 把学生名单加密后推过去
-python tools/wenshu_cloud.py --base-url http://127.0.0.1:8787 \
+# 命令行工具只推送本地名单；teacher / wenshu 是 Mock 服务的默认账号
+python tools/wenshu_cloud.py --xlsx roster.xlsx --base-url http://127.0.0.1:8787 \
     --secret "$WENSHU_SECRET" --account teacher --password wenshu --push
 ```
 
-正式后端只要实现上面三个接口并复用同一套 AES-GCM 参数，Android 客户端无需改动。
+此命令使用 Mock 服务的账号密码入口。仓库内 PHP 服务实现了短信和运营商登录；报表上传接口尚未接入。
 
-## 4. 导出文件上传（接口预留）
+## 4. 报表上传（预留接口）
 
-导出 Excel 后，客户端会进入「导出完成」页，提供分享与「同步到云端」两个动作。
-当前实现是占位的 `PendingExportCloudApi`：点击同步只把文件信息写入本地待上传队列
-（`App 私有目录/export_uploads.tsv`），页面提示「已加入待上传队列」。
-接口接入时新增一个 `ExportCloudApi` 实现替换 `WenShuApp` 中的实例即可，页面无需改动。
+导出完成页目前可以分享文件。点击「同步到云端」只会把文件信息加入 App 私有目录中的待上传队列；文件尚未上传，服务端也没有 `/api/v1/exports` 路由。
 
-约定接口：
+以下是后续接入时可用的接口草案，不代表线上服务当前支持：
 
 ```http
 POST /api/v1/exports
@@ -199,9 +191,9 @@ Content-Type: application/json
 
 上传成功后客户端应把该条记录从本地待上传队列移除；失败则保留以便重试。
 
-## 5. 手机号注册 / 登录
+## 5. 手机号认证接口
 
-客户端已完成页面与调用逻辑（详见 `docs/AUTH.md`），后端按以下契约实现即可。
+App 使用以下端点完成短信登录和运营商登录。SDK 配置见[登录接入说明](AUTH.md)。当前 PHP 服务实现 5.1–5.3；5.4–5.5 的短信认证 SDK 接口返回 HTTP 501，尚未启用。
 
 ### 5.1 发送短信验证码
 
@@ -213,10 +205,9 @@ POST /api/v1/auth/sms/send
 { "phone": "13800138000", "deviceId": "设备 UUID" }
 ```
 
-成功：`200 {"ok": true, "cooldown": 60}`。
+线上成功响应为 `200 {"ok": true, "cooldown": 60}`。本地 Mock 另返回 `devCode`，仅供联调。
 
-服务端职责：校验手机号、按手机号与 IP 限频、生成 6 位验证码（5 分钟有效）、
-调用阿里云短信服务或短信认证接口发送。**响应中不得包含验证码**。
+服务端校验手机号并限制同一号码的发送频率，再调用阿里云短信接口发送 6 位验证码。验证码有效 5 分钟，60 秒内不能重复发送；响应中不得包含验证码。
 
 ### 5.2 校验验证码并登录/注册
 
@@ -251,10 +242,10 @@ POST /api/v1/auth/pnvs/login
 { "carrierToken": "SDK 返回的运营商 token", "deviceId": "...", "deviceName": "..." }
 ```
 
-服务端用 RAM AccessKey 调阿里云号码认证 `GetMobile` 换取手机号，再签发与 5.2 相同结构的响应。
+服务端从私有配置文件读取 RAM AccessKey，调用阿里云号码认证 `GetMobile` 换取手机号，再签发与 5.2 相同结构的响应。
 同一手机号首次出现即注册。
 
-> AccessKey 只配置在服务端环境变量中，客户端不包含、也无法获取。
+> AccessKey 只放在服务端私有配置文件中，不放进 APK。
 
 ### 5.4 短信认证 SDK：获取短时凭据
 
@@ -288,7 +279,7 @@ POST /api/v1/auth/sms/verify-sdk
 ```
 
 ```json
-{ "phone": "1300001111", "smsToken": "SDK 返回的 smsVerifyToken",
+{ "phone": "13800138000", "smsToken": "SDK 返回的 smsVerifyToken",
   "code": "123456", "deviceId": "...", "deviceName": "..." }
 ```
 

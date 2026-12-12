@@ -13,10 +13,12 @@ import java.util.Base64;
 import java.util.Properties;
 
 /**
- * 验证与 tools/wenshu_cloud.py、tools/mock_server.py 的加解密互通：
- * 测试夹具由 Python 端用同一共享口令生成。
+ * 验证 Android 与 tools/wenshu_cloud.py 的 AES-GCM 参数互通。
+ * 夹具使用固定测试口令，不读取应用的本地密钥配置。
  */
 public class SyncEnvelopeTest {
+
+    private static final String INTEROP_TEST_SECRET = "wenshu-ci-fixture-secret-v1";
 
     @Test
     public void decryptsEnvelopeProducedByPythonTool() throws Exception {
@@ -31,7 +33,7 @@ public class SyncEnvelopeTest {
         byte[] cipherText = Base64.getUrlDecoder().decode(pad(properties.getProperty("ct")));
         byte[] expected = Base64.getDecoder().decode(properties.getProperty("plaintext_b64"));
 
-        SyncEnvelope envelope = new SyncEnvelope(QrCrypto.DEFAULT_SECRET, kid);
+        SyncEnvelope envelope = new SyncEnvelope(INTEROP_TEST_SECRET, kid);
         assertArrayEquals(expected, envelope.decrypt(iv, cipherText));
     }
 
