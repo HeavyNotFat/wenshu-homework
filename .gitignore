@@ -1,0 +1,49 @@
+# Gradle / Android 构建产物
+.gradle/
+build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 本机配置与 IDE 状态
+local.properties
+.idea/
+*.iml
+*.hprof
+hs_err_pid*
+
+# 签名文件与密钥（绝不提交）
+*.jks
+*.keystore
+keystore.properties
+release.jks
+
+# 服务端与 SDK 的本机配置
+server/php/config.php
+app/src/main/res/values/pnvs_config.xml
+
+# 生成的安装包 / 归档 / 映射
+release/
+dist/
+*.apk
+*.aab
+*.ap_
+*.idsig
+mapping.txt
+
+# 真实学生名单（含个人信息，不入库）
+12班学生信息-清理.xlsx
+# 含真实学生姓名的截图，只保留在本机
+docs/screenshots/13-students-glass.png
+docs/screenshots/15-qr-glass.png
+docs/screenshots/16-scan-glass.png
+docs/screenshots/17-report-glass.png
+
+# Python 与系统垃圾
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+*.log
+.tmp/

@@ -1,0 +1,16 @@
+* text=auto
+*.java text
+*.kt text
+*.kts text
+*.xml text
+*.md text
+*.json text
+*.toml text
+*.properties text
+*.php text
+*.py text
+gradlew text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jar binary
+*.aar binary
