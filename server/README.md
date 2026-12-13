@@ -8,7 +8,15 @@
 
 服务端收到同步请求后会用共享口令解密，再将班级、学生、作业和收缴记录写入 MySQL。短信验证码由阿里云发送并核验；Redis 保存手机号的发送冷却标记，键前缀为 `wenshu:`。
 
-首次 API 请求会创建 `users`、`sms_codes`、`classes`、`students`、`homeworks`、`submissions`、`subjects` 和 `homework_names` 等表。接口字段见[API 文档](../docs/API.md)。
+首次 API 请求会创建 `users`、`sms_codes`、`classes`、`students`、`homeworks`、`submissions`、`subjects`、`homework_names` 和 `files` 等表。接口字段见[API 文档](../docs/API.md)。
+
+## 云存储
+
+- 文件写在 `config.php` 的 `storage.root`：线上为 `/www/wwwdata/wenshu`（文枢自己的目录，和 pan 的 `STORAGE_PAN` 平级、互不相干），按 `账号哈希/YYYYMM/原文件名` 分层（重名加序号），文件可以直接在目录里看懂、用外部工具扫描。
+- 该目录不在任何站点根目录内，nginx 没有 URL 能映射到它，只能凭登录令牌走 `/api/v1/files/{id}/download`。
+- 站点根目录 `.user.ini` 的 `open_basedir` 必须放行 `storage.root`，该文件带不可变属性，改之前要 `chattr -i`，改完再 `chattr +i` 挂回去，然后 reload PHP-FPM。
+- 同账号、同 `content_sha256` 且未删除的上传会复用原记录（响应带 `"deduplicated": true`），上传队列重试不会产生重复文件。
+- 单账号配额默认 512MB、全站 4GB，分别由 `storage.quota_bytes` / `storage.global_quota_bytes` 覆盖。
 
 ## 常用检查
 

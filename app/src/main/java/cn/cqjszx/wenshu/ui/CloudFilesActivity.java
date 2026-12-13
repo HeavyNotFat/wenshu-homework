@@ -38,7 +38,9 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
     private AppExecutors executors;
     private CloudFileAdapter adapter;
     private AlertDialog busyDialog;
+    private int busyToken;
     private boolean loading;
+    private boolean uploading;
 
     private final ActivityResultLauncher<String[]> filePicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
@@ -99,7 +101,8 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
     }
 
     private void load() {
-        if (loading) {
+        // 选完文件系统会回调 onResume，此时上传刚开始，再弹一个加载框会顶掉上传提示
+        if (loading || uploading) {
             return;
         }
         if (!prefs.isLoggedIn()) {
@@ -112,19 +115,19 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
             return;
         }
         loading = true;
-        busyDialog = BusyDialog.show(this, getString(R.string.cloud_loading));
+        int busy = showBusy(R.string.cloud_loading);
         executors.disk(() -> {
             try {
                 CloudFilesClient.Page page = client.list(100, "", "");
                 executors.main(() -> {
                     loading = false;
-                    BusyDialog.dismiss(busyDialog);
+                    hideBusy(busy);
                     render(page);
                 });
             } catch (Throwable error) {
                 executors.main(() -> {
                     loading = false;
-                    BusyDialog.dismiss(busyDialog);
+                    hideBusy(busy);
                     showLoadError(error);
                 });
             }
@@ -204,18 +207,21 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
             displayName = "云端上传文件";
         }
         final String name = displayName;
-        busyDialog = BusyDialog.show(this, getString(R.string.cloud_uploading));
+        uploading = true;
+        int busy = showBusy(R.string.cloud_uploading);
         executors.disk(() -> {
             try {
                 client.upload(this, uri, name, CloudFilesClient.categoryOf(name), "", "");
                 executors.main(() -> {
-                    BusyDialog.dismiss(busyDialog);
+                    uploading = false;
+                    hideBusy(busy);
                     toast(getString(R.string.cloud_upload_done));
                     load();
                 });
             } catch (Throwable error) {
                 executors.main(() -> {
-                    BusyDialog.dismiss(busyDialog);
+                    uploading = false;
+                    hideBusy(busy);
                     toast(getString(R.string.cloud_upload_failed,
                             error.getMessage() == null ? "未知错误" : error.getMessage()));
                 });
@@ -225,7 +231,7 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
 
     @Override
     public void onDownload(CloudFile file) {
-        busyDialog = BusyDialog.show(this, getString(R.string.cloud_downloading));
+        int busy = showBusy(R.string.cloud_downloading);
         executors.disk(() -> {
             try {
                 byte[] data = client.download(file.remoteId);
@@ -233,12 +239,12 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
                         ? CloudFilesClient.mimeOf(file.displayName) : file.mime;
                 MediaStoreExport.saveBinary(this, file.displayName, mime, data);
                 executors.main(() -> {
-                    BusyDialog.dismiss(busyDialog);
+                    hideBusy(busy);
                     toast(getString(R.string.cloud_saved, file.displayName));
                 });
             } catch (Throwable error) {
                 executors.main(() -> {
-                    BusyDialog.dismiss(busyDialog);
+                    hideBusy(busy);
                     toast(error.getMessage() == null
                             ? getString(R.string.cloud_download_failed)
                             : error.getMessage());
@@ -251,18 +257,18 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
     public void onDelete(CloudFile file) {
         Dialogs.confirm(this, getString(R.string.cloud_delete),
                 getString(R.string.cloud_delete_confirm, file.displayName), () -> {
-                    busyDialog = BusyDialog.show(this, getString(R.string.cloud_deleting));
+                    int busy = showBusy(R.string.cloud_deleting);
                     executors.disk(() -> {
                         try {
                             client.delete(file.remoteId);
                             executors.main(() -> {
-                                BusyDialog.dismiss(busyDialog);
+                                hideBusy(busy);
                                 toast(getString(R.string.deleted));
                                 load();
                             });
                         } catch (Throwable error) {
                             executors.main(() -> {
-                                BusyDialog.dismiss(busyDialog);
+                                hideBusy(busy);
                                 toast(error.getMessage() == null
                                         ? getString(R.string.error_title)
                                         : error.getMessage());
@@ -270,6 +276,24 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
                         }
                     });
                 });
+    }
+
+    /**
+     * 领取一个提示框令牌：同一时刻只留一个提示框，晚到的旧回调不会把新提示框关掉。
+     */
+    private int showBusy(int messageRes) {
+        int token = ++busyToken;
+        BusyDialog.dismiss(busyDialog);
+        busyDialog = BusyDialog.show(this, getString(messageRes));
+        return token;
+    }
+
+    private void hideBusy(int token) {
+        if (token != busyToken) {
+            return;
+        }
+        BusyDialog.dismiss(busyDialog);
+        busyDialog = null;
     }
 
     private String formatSize(long bytes) {
@@ -288,7 +312,9 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
 
     @Override
     protected void onDestroy() {
+        busyToken++;
         BusyDialog.dismiss(busyDialog);
+        busyDialog = null;
         super.onDestroy();
     }
 }

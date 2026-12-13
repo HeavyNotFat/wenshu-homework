@@ -8,6 +8,10 @@ const MAX_ATTEMPTS = 5;
 const KDF_SALT_PREFIX = 'wenshu.cloud.v1.';
 const KDF_ITERATIONS = 60000;
 const ENVELOPE_VERSION = 1;
+const STORAGE_DEFAULT_QUOTA = 536870912;
+const STORAGE_DEFAULT_GLOBAL_QUOTA = 4294967296;
+const STORAGE_JSON_MAX_BYTES = 25165824;
+const STORAGE_RAW_MAX_BYTES = 29360128;
 
 $configPath = __DIR__ . '/config.php';
 if (!is_file($configPath)) {
@@ -100,6 +104,7 @@ function init_schema(): void
         'CREATE TABLE IF NOT EXISTS submissions (homework_remote_id CHAR(36) NOT NULL, student_remote_id CHAR(36) NOT NULL, scanned_at BIGINT NOT NULL, qr_payload TEXT NULL, device_name VARCHAR(64) NULL, PRIMARY KEY (homework_remote_id, student_remote_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
         'CREATE TABLE IF NOT EXISTS subjects (phone VARCHAR(20) NOT NULL, name VARCHAR(64) NOT NULL, updated_at BIGINT NOT NULL, PRIMARY KEY (phone, name)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
         'CREATE TABLE IF NOT EXISTS homework_names (phone VARCHAR(20) NOT NULL, name VARCHAR(64) NOT NULL, updated_at BIGINT NOT NULL, PRIMARY KEY (phone, name)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+        'CREATE TABLE IF NOT EXISTS files (remote_id CHAR(36) PRIMARY KEY, phone VARCHAR(20) NOT NULL, display_name VARCHAR(180) NOT NULL, size_bytes BIGINT NOT NULL, mime VARCHAR(128) NULL, category VARCHAR(16) NOT NULL DEFAULT \'other\', content_sha256 CHAR(64) NOT NULL, storage_key VARCHAR(255) NOT NULL, class_remote_id CHAR(36) NULL, homework_remote_id CHAR(36) NULL, class_name VARCHAR(128) NULL, title VARCHAR(160) NULL, device_name VARCHAR(64) NULL, source VARCHAR(16) NULL, created_at BIGINT NOT NULL, deleted TINYINT NOT NULL DEFAULT 0, download_count INT NOT NULL DEFAULT 0, KEY idx_owner (phone, created_at), KEY idx_created (created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
     ];
     foreach ($statements as $sql) {
         db()->exec($sql);
@@ -691,6 +696,481 @@ function handle_presets_post(): void
     json_out(200, ['ok' => true]);
 }
 
+/**
+ * 云存储：文件落在站点目录的 storage/ 下，且该目录在 nginx 里被整段拒绝，
+ * 因此只有持有令牌、且是文件所属账号的请求才能通过 PHP 取到字节。
+ */
+function storage_root(): string
+{
+    $configured = cfg('storage.root');
+    $root = is_string($configured) && trim($configured) !== ''
+        ? rtrim(trim($configured), '/')
+        : rtrim(dirname(__DIR__) . '/storage', '/');
+    if (!is_dir($root)) {
+        @mkdir($root, 0700, true);
+    }
+    return $root;
+}
+
+function storage_owner_dir(string $phone): string
+{
+    return storage_root() . '/' . substr(hash('sha256', $phone), 0, 16);
+}
+
+function storage_quota_bytes(): int
+{
+    $value = (int) cfg('storage.quota_bytes', STORAGE_DEFAULT_QUOTA);
+    return $value > 0 ? $value : STORAGE_DEFAULT_QUOTA;
+}
+
+function storage_global_quota_bytes(): int
+{
+    $value = (int) cfg('storage.global_quota_bytes', STORAGE_DEFAULT_GLOBAL_QUOTA);
+    return $value > 0 ? $value : STORAGE_DEFAULT_GLOBAL_QUOTA;
+}
+
+function storage_usage(string $phone): array
+{
+    $stmt = db()->prepare('SELECT COUNT(*) AS files, COALESCE(SUM(size_bytes), 0) AS used
+        FROM files WHERE phone = ? AND deleted = 0');
+    $stmt->execute([$phone]);
+    $row = $stmt->fetch();
+    $global = (int) db()->query('SELECT COALESCE(SUM(size_bytes), 0) FROM files
+        WHERE deleted = 0')->fetchColumn();
+    return [
+        'usedBytes' => (int) ($row['used'] ?? 0),
+        'quotaBytes' => storage_quota_bytes(),
+        'fileCount' => (int) ($row['files'] ?? 0),
+        'globalUsedBytes' => $global,
+        'globalQuotaBytes' => storage_global_quota_bytes(),
+    ];
+}
+
+function require_auth(): string
+{
+    $phone = auth_phone();
+    if ($phone === null) {
+        fail(401, '缺少或无效的令牌');
+    }
+    return $phone;
+}
+
+function clean_display_name(string $name): string
+{
+    $value = preg_replace('/[\x00-\x1F\x7F]/u', '', $name) ?? '';
+    $value = trim($value);
+    if ($value === '') {
+        $value = '未命名文件';
+    }
+    if (mb_strlen($value) > 120) {
+        $value = mb_substr($value, 0, 120);
+    }
+    return $value;
+}
+
+function file_extension(string $name): string
+{
+    $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if ($extension === '' || strlen($extension) > 8
+        || preg_match('/^[a-z0-9]+$/', $extension) !== 1) {
+        return '';
+    }
+    return $extension;
+}
+
+function category_of(string $name, string $given): string
+{
+    $allowed = ['excel', 'pdf', 'image', 'text', 'other'];
+    $value = strtolower(trim($given));
+    if (in_array($value, $allowed, true)) {
+        return $value;
+    }
+    $extension = file_extension($name);
+    if (in_array($extension, ['xlsx', 'xls', 'csv'], true)) {
+        return 'excel';
+    }
+    if ($extension === 'pdf') {
+        return 'pdf';
+    }
+    if (in_array($extension, ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'], true)) {
+        return 'image';
+    }
+    if (in_array($extension, ['txt', 'md', 'json'], true)) {
+        return 'text';
+    }
+    return 'other';
+}
+
+function file_json(array $row): array
+{
+    return [
+        'remoteId' => $row['remote_id'],
+        'displayName' => $row['display_name'],
+        'sizeBytes' => (int) $row['size_bytes'],
+        'mime' => $row['mime'] ?? '',
+        'category' => $row['category'] ?? 'other',
+        'contentSha256' => $row['content_sha256'],
+        'classRemoteId' => $row['class_remote_id'] ?? '',
+        'homeworkRemoteId' => $row['homework_remote_id'] ?? '',
+        'className' => $row['class_name'] ?? '',
+        'title' => $row['title'] ?? '',
+        'deviceName' => $row['device_name'] ?? '',
+        'source' => $row['source'] ?? '',
+        'createdAt' => (int) $row['created_at'],
+        'downloadCount' => (int) ($row['download_count'] ?? 0),
+    ];
+}
+
+/**
+ * 同账号、同内容只保留一条记录：两端的上传队列都会重试，不去重就会白占配额，
+ * 列表里也会出现同名重复项。命中时复用磁盘文件，仅刷新展示信息。
+ *
+ * @return array|null 命中的记录行；未命中或原文件已丢失时返回 null
+ */
+function reuse_upload(string $phone, string $sha256, string $displayName, string $mime,
+                      string $category, array $meta, string $deviceName,
+                      string $source): ?array
+{
+    $statement = db()->prepare('SELECT * FROM files WHERE phone = ? AND content_sha256 = ?
+        AND deleted = 0 ORDER BY created_at DESC LIMIT 1');
+    $statement->execute([$phone, $sha256]);
+    $row = $statement->fetch();
+    if (!$row) {
+        return null;
+    }
+    if (!is_file(storage_root() . '/' . (string) $row['storage_key'])) {
+        // 记录还在但磁盘文件没了：作废旧记录，按新上传重新落盘
+        db()->prepare('UPDATE files SET deleted = 1 WHERE remote_id = ?')
+            ->execute([$row['remote_id']]);
+        return null;
+    }
+
+    $classRemoteId = mb_substr(trim((string) ($meta['classRemoteId'] ?? '')), 0, 36);
+    $homeworkRemoteId = mb_substr(trim((string) ($meta['homeworkRemoteId'] ?? '')), 0, 36);
+    $className = mb_substr((string) ($meta['className'] ?? ''), 0, 128);
+    $title = mb_substr((string) ($meta['title'] ?? ''), 0, 160);
+    $device = mb_substr($deviceName, 0, 64);
+    $from = mb_substr($source, 0, 16);
+
+    db()->prepare('UPDATE files SET display_name = ?, mime = ?, category = ?,
+        class_remote_id = COALESCE(?, class_remote_id),
+        homework_remote_id = COALESCE(?, homework_remote_id),
+        class_name = COALESCE(?, class_name), title = COALESCE(?, title),
+        device_name = ?, source = ? WHERE remote_id = ?')
+        ->execute([
+            $displayName, $mime, $category,
+            $classRemoteId === '' ? null : $classRemoteId,
+            $homeworkRemoteId === '' ? null : $homeworkRemoteId,
+            $className === '' ? null : $className,
+            $title === '' ? null : $title,
+            $device === '' ? null : $device,
+            $from === '' ? null : $from,
+            $row['remote_id'],
+        ]);
+
+    $row['display_name'] = $displayName;
+    $row['mime'] = $mime;
+    $row['category'] = $category;
+    $row['class_remote_id'] = $classRemoteId !== '' ? $classRemoteId : $row['class_remote_id'];
+    $row['homework_remote_id'] = $homeworkRemoteId !== ''
+        ? $homeworkRemoteId : $row['homework_remote_id'];
+    $row['class_name'] = $className !== '' ? $className : $row['class_name'];
+    $row['title'] = $title !== '' ? $title : $row['title'];
+    $row['device_name'] = $device;
+    $row['source'] = $from;
+    error_log('[wenshu-api] reused upload ' . $row['remote_id'] . ' for ' . $phone);
+    return $row;
+}
+
+/**
+ * 云存储里的落盘位置：账号哈希/YYYYMM/原文件名，重名自动加序号。
+ *
+ * 保留原名是为了直接在服务器目录里看懂、方便外部工具扫描；对外仍按 remoteId 访问，
+ * 改名不影响已有下载链接。
+ */
+function storage_relative_path(string $phone, string $displayName): string
+{
+    $directory = substr(hash('sha256', $phone), 0, 16) . '/' . gmdate('Ym');
+    $safe = preg_replace('/[\\\\\/\x00-\x1F\x7F]+/u', '_', $displayName) ?? '';
+    $safe = trim($safe);
+    if ($safe === '' || $safe === '.' || $safe === '..') {
+        $safe = '未命名文件';
+    }
+    if (mb_strlen($safe) > 100) {
+        $safe = mb_substr($safe, 0, 100);
+    }
+
+    $absoluteDirectory = storage_root() . '/' . $directory;
+    if (!is_dir($absoluteDirectory) && !@mkdir($absoluteDirectory, 0700, true)
+        && !is_dir($absoluteDirectory)) {
+        fail(500, '无法创建存储目录');
+    }
+
+    $candidate = $safe;
+    if (file_exists($absoluteDirectory . '/' . $candidate)) {
+        $dot = strrpos($safe, '.');
+        $stem = $dot === false ? $safe : substr($safe, 0, $dot);
+        $extension = $dot === false ? '' : substr($safe, $dot);
+        for ($index = 1; $index < 1000; $index++) {
+            $candidate = $stem . ' (' . $index . ')' . $extension;
+            if (!file_exists($absoluteDirectory . '/' . $candidate)) {
+                break;
+            }
+        }
+    }
+
+    return $directory . '/' . $candidate;
+}
+
+function store_upload(string $phone, array $meta, string $bytes, string $deviceName,
+                      string $source): array
+{
+    $length = strlen($bytes);
+    if ($length <= 0) {
+        fail(400, '文件内容为空');
+    }
+    if ($length > STORAGE_RAW_MAX_BYTES) {
+        fail(413, '单个文件不能超过 ' . (int) round(STORAGE_RAW_MAX_BYTES / 1048576) . 'MB');
+    }
+
+    $displayName = clean_display_name((string) ($meta['displayName'] ?? '未命名文件'));
+    $mime = mb_substr((string) ($meta['mime'] ?? 'application/octet-stream'), 0, 128);
+    $category = category_of($displayName, (string) ($meta['category'] ?? ''));
+    $sha256 = strtolower((string) ($meta['contentSha256'] ?? ''));
+    $actual = hash('sha256', $bytes);
+    if ($sha256 !== '' && !hash_equals($sha256, $actual)) {
+        fail(400, '文件校验失败，请重新上传');
+    }
+    $reused = reuse_upload($phone, $actual, $displayName, $mime, $category, $meta,
+        $deviceName, $source);
+    if ($reused !== null) {
+        return ['file' => file_json($reused), 'storage' => storage_usage($phone),
+                'deduplicated' => true];
+    }
+
+    $usage = storage_usage($phone);
+    if ($usage['usedBytes'] + $length > $usage['quotaBytes']) {
+        fail(413, '云存储空间不足（已用 ' . round($usage['usedBytes'] / 1048576, 1)
+            . 'MB，上限 ' . round($usage['quotaBytes'] / 1048576) . 'MB）');
+    }
+    if ($usage['globalUsedBytes'] + $length > $usage['globalQuotaBytes']) {
+        fail(507, '服务器存储空间不足，请联系管理员');
+    }
+
+    $remoteId = uuid4();
+    $relative = storage_relative_path($phone, $displayName);
+    $target = storage_root() . '/' . $relative;
+    $directory = dirname($target);
+    if (!is_dir($directory) && !@mkdir($directory, 0700, true)) {
+        fail(500, '无法创建存储目录');
+    }
+    $handle = @fopen($target, 'xb');
+    if ($handle === false) {
+        fail(500, '无法写入存储文件');
+    }
+    $written = fwrite($handle, $bytes);
+    fclose($handle);
+    if ($written !== $length) {
+        @unlink($target);
+        fail(500, '存储写入不完整');
+    }
+    @chmod($target, 0600);
+
+    $now = (int) (microtime(true) * 1000);
+    db()->prepare('INSERT INTO files (remote_id, phone, display_name, size_bytes, mime,
+        category, content_sha256, storage_key, class_remote_id, homework_remote_id,
+        class_name, title, device_name, source, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([
+            $remoteId, $phone, $displayName, $length, $mime, $category, $actual, $relative,
+            mb_substr((string) ($meta['classRemoteId'] ?? ''), 0, 36) ?: null,
+            mb_substr((string) ($meta['homeworkRemoteId'] ?? ''), 0, 36) ?: null,
+            mb_substr((string) ($meta['className'] ?? ''), 0, 128) ?: null,
+            mb_substr((string) ($meta['title'] ?? ''), 0, 160) ?: null,
+            mb_substr($deviceName, 0, 64) ?: null,
+            mb_substr($source, 0, 16) ?: null,
+            $now,
+        ]);
+
+    $row = [
+        'remote_id' => $remoteId, 'display_name' => $displayName, 'size_bytes' => $length,
+        'mime' => $mime, 'category' => $category, 'content_sha256' => $actual,
+        'class_remote_id' => $meta['classRemoteId'] ?? '', 'homework_remote_id' =>
+            $meta['homeworkRemoteId'] ?? '', 'class_name' => $meta['className'] ?? '',
+        'title' => $meta['title'] ?? '', 'device_name' => $deviceName, 'source' => $source,
+        'created_at' => $now, 'download_count' => 0,
+    ];
+    return ['file' => file_json($row), 'storage' => storage_usage($phone),
+            'deduplicated' => false];
+}
+
+function request_device_name(array $input): string
+{
+    $name = trim((string) ($input['deviceName'] ?? ''));
+    if ($name === '') {
+        $name = trim(rawurldecode((string) ($_SERVER['HTTP_X_DEVICE_NAME'] ?? '')));
+    }
+    if ($name === '') {
+        $name = '未知设备';
+    }
+    return $name;
+}
+
+function handle_file_upload(): void
+{
+    $phone = require_auth();
+    $input = body();
+    if (!empty($input['encrypted'])) {
+        try {
+            $input = unseal_envelope($input);
+        } catch (Throwable $error) {
+            error_log('[wenshu-api] unseal export failed: ' . $error->getMessage());
+            fail(400, '解密失败');
+        }
+    }
+    $meta = is_array($input['export'] ?? null) ? $input['export'] : $input;
+    $encoded = (string) ($input['file']['dataBase64'] ?? $input['dataBase64'] ?? '');
+    if ($encoded === '') {
+        fail(400, '缺少文件内容');
+    }
+    $bytes = base64_decode($encoded, true);
+    if ($bytes === false) {
+        fail(400, '文件内容不是合法的 Base64');
+    }
+    if (strlen($bytes) > STORAGE_JSON_MAX_BYTES) {
+        fail(413, '单个文件不能超过 ' . (int) round(STORAGE_JSON_MAX_BYTES / 1048576) . 'MB');
+    }
+    $mime = (string) ($input['file']['mime'] ?? $meta['mime'] ?? 'application/octet-stream');
+    $meta['mime'] = $mime;
+    $device = request_device_name(array_merge($meta, $input));
+    $result = store_upload($phone, $meta, $bytes, $device,
+        (string) ($meta['source'] ?? 'android'));
+    json_out(200, $result + ['ok' => true]);
+}
+
+function header_text(string $key, string $default = ''): string
+{
+    $value = $_SERVER[$key] ?? '';
+    if ($value === '') {
+        return $default;
+    }
+    return rawurldecode((string) $value);
+}
+
+function handle_file_upload_raw(): void
+{
+    $phone = require_auth();
+    $bytes = file_get_contents('php://input');
+    if ($bytes === false || $bytes === '') {
+        fail(400, '请求体为空');
+    }
+    if (strlen($bytes) > STORAGE_RAW_MAX_BYTES) {
+        fail(413, '单个文件不能超过 ' . (int) round(STORAGE_RAW_MAX_BYTES / 1048576) . 'MB');
+    }
+    $meta = [
+        'displayName' => header_text('HTTP_X_FILE_NAME', '未命名文件'),
+        'category' => header_text('HTTP_X_FILE_CATEGORY'),
+        'contentSha256' => header_text('HTTP_X_FILE_SHA256'),
+        'className' => header_text('HTTP_X_FILE_CLASS_NAME'),
+        'title' => header_text('HTTP_X_FILE_TITLE'),
+        'mime' => trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0])
+            ?: 'application/octet-stream',
+        'source' => header_text('HTTP_X_FILE_SOURCE', 'windows'),
+    ];
+    $result = store_upload($phone, $meta, $bytes, request_device_name([]),
+        $meta['source']);
+    json_out(200, $result + ['ok' => true]);
+}
+
+function handle_files_list(): void
+{
+    $phone = require_auth();
+    $limit = (int) ($_GET['limit'] ?? 100);
+    $limit = max(1, min(200, $limit));
+    $before = (int) ($_GET['before'] ?? 0);
+    $category = trim((string) ($_GET['category'] ?? ''));
+    $keyword = trim((string) ($_GET['q'] ?? ''));
+
+    $sql = 'SELECT * FROM files WHERE phone = ? AND deleted = 0';
+    $params = [$phone];
+    if ($before > 0) {
+        $sql .= ' AND created_at < ?';
+        $params[] = $before;
+    }
+    if (in_array($category, ['excel', 'pdf', 'image', 'text', 'other'], true)) {
+        $sql .= ' AND category = ?';
+        $params[] = $category;
+    }
+    if ($keyword !== '') {
+        $sql .= ' AND (display_name LIKE ? OR title LIKE ? OR class_name LIKE ?)';
+        $like = '%' . $keyword . '%';
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
+    }
+    $sql .= ' ORDER BY created_at DESC, remote_id LIMIT ' . $limit;
+    $statement = db()->prepare($sql);
+    $statement->execute($params);
+    $files = array_map('file_json', $statement->fetchAll());
+    json_out(200, ['files' => $files, 'storage' => storage_usage($phone)]);
+}
+
+function own_file(string $phone, string $remoteId): array
+{
+    if (preg_match('/^[A-Za-z0-9\-]{8,64}$/', $remoteId) !== 1) {
+        fail(400, '文件 ID 不合法');
+    }
+    $statement = db()->prepare('SELECT * FROM files WHERE remote_id = ? AND phone = ?
+        AND deleted = 0');
+    $statement->execute([$remoteId, $phone]);
+    $row = $statement->fetch();
+    if ($row === false) {
+        fail(404, '文件不存在或已被删除');
+    }
+    return $row;
+}
+
+function handle_file_download(string $remoteId): void
+{
+    $phone = require_auth();
+    $row = own_file($phone, $remoteId);
+    $path = storage_root() . '/' . $row['storage_key'];
+    if (!is_file($path)) {
+        fail(404, '文件内容已丢失');
+    }
+    db()->prepare('UPDATE files SET download_count = download_count + 1 WHERE remote_id = ?')
+        ->execute([$remoteId]);
+
+    $name = (string) $row['display_name'];
+    $encoded = rawurlencode($name);
+    header('Content-Type: application/octet-stream');
+    header('Content-Length: ' . filesize($path));
+    header('Content-Disposition: attachment; filename="' . preg_replace(
+        '/[^\x20-\x7E]/', '_', $name) . '"; filename*=UTF-8\'\'' . $encoded);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store');
+    readfile($path);
+    exit;
+}
+
+function handle_file_delete(string $remoteId): void
+{
+    $phone = require_auth();
+    $row = own_file($phone, $remoteId);
+    $path = storage_root() . '/' . $row['storage_key'];
+    if (is_file($path)) {
+        @unlink($path);
+    }
+    db()->prepare('UPDATE files SET deleted = 1 WHERE remote_id = ? AND phone = ?')
+        ->execute([$remoteId, $phone]);
+    json_out(200, ['ok' => true, 'storage' => storage_usage($phone)]);
+}
+
+function handle_storage_info(): void
+{
+    $phone = require_auth();
+    json_out(200, storage_usage($phone));
+}
+
 init_schema();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -706,6 +1186,24 @@ if ($method === 'GET' && $path === '/api/v1/sync/pull') {
 }
 if ($method === 'GET' && $path === '/api/v1/presets') {
     handle_presets_get();
+}
+if ($method === 'GET' && $path === '/api/v1/files') {
+    handle_files_list();
+}
+if ($method === 'GET' && $path === '/api/v1/storage') {
+    handle_storage_info();
+}
+if ($method === 'POST' && $path === '/api/v1/files') {
+    handle_file_upload();
+}
+if ($method === 'POST' && $path === '/api/v1/files/raw') {
+    handle_file_upload_raw();
+}
+if ($method === 'GET' && preg_match('#^/api/v1/files/([A-Za-z0-9\-]+)/download$#', $path, $match)) {
+    handle_file_download($match[1]);
+}
+if ($method === 'POST' && preg_match('#^/api/v1/files/([A-Za-z0-9\-]+)/delete$#', $path, $match)) {
+    handle_file_delete($match[1]);
 }
 if ($method === 'POST') {
     switch ($path) {
