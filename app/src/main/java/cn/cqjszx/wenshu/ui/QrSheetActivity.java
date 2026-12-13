@@ -9,6 +9,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -165,8 +166,25 @@ public class QrSheetActivity extends BaseActivity {
                 return;
             }
             binding.sheetPreview.setImageBitmap(bitmap);
+            animatePreviewIn();
             updateInfo();
         });
+    }
+
+    /** 新一页出现时轻轻浮上来，和翻页的 3D 动画保持同一节奏。 */
+    private void animatePreviewIn() {
+        ImageView preview = binding.sheetPreview;
+        preview.animate().cancel();
+        preview.setAlpha(0.82f);
+        preview.setScaleX(0.985f);
+        preview.setScaleY(0.985f);
+        preview.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(220)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
     }
 
     private interface PageBitmapCallback {

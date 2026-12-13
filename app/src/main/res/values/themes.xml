@@ -35,10 +35,26 @@
         <item name="appBarLayoutStyle">@style/Widget.WenShu.AppBar</item>
         <item name="toolbarStyle">@style/Widget.WenShu.Toolbar</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.WenShu.Dialog</item>
+        <item name="android:windowAnimationStyle">@style/Animation.WenShu.Activity</item>
+    </style>
+
+    <!-- 页面转场：进入时淡入+轻微上浮，返回时旧页淡出、新页从 1.02 缩回，像翻一页 -->
+    <style name="Animation.WenShu.Activity" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/activity_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/activity_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/activity_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/activity_close_exit</item>
+    </style>
+
+    <!-- 弹窗：轻微缩放淡入，比系统默认更短促 -->
+    <style name="Animation.WenShu.Dialog" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/dialog_pop_in</item>
+        <item name="android:windowExitAnimation">@anim/dialog_pop_out</item>
     </style>
 
     <style name="ThemeOverlay.WenShu.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="alertDialogStyle">@style/MaterialAlertDialog.Material3</item>
+        <item name="android:windowAnimationStyle">@style/Animation.WenShu.Dialog</item>
     </style>
 
     <!-- 减少透明效果：实体表面 + 纯色背景，保证低视力/强光下可读 -->

@@ -32,8 +32,8 @@ android {
         applicationId = "cn.cqjszx.wenshu"
         minSdk = 29
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += setOf("zh", "en")

@@ -58,18 +58,22 @@
                 android:id="@+id/sheetPreview"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:layout_margin="6dp"
                 android:adjustViewBounds="true"
                 android:background="@android:color/white"
                 android:contentDescription="@string/qr_title"
+                android:elevation="10dp"
                 android:scaleType="fitCenter" />
 
             <ImageView
                 android:id="@+id/sheetPreviewNext"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:layout_margin="6dp"
                 android:adjustViewBounds="true"
                 android:background="@android:color/white"
                 android:contentDescription="@null"
+                android:elevation="10dp"
                 android:scaleType="fitCenter"
                 android:visibility="gone" />
 

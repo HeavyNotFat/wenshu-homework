@@ -11,6 +11,7 @@ import android.util.Size;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.animation.OvershootInterpolator;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -24,6 +25,7 @@ import androidx.camera.core.MeteringPoint;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -125,6 +127,10 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
                 ? getString(R.string.scan_title) : homeworkTitle);
         binding.recentList.setLayoutManager(new LinearLayoutManager(this,
                 LinearLayoutManager.HORIZONTAL, false));
+        DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
+        itemAnimator.setAddDuration(220);
+        itemAnimator.setChangeDuration(180);
+        binding.recentList.setItemAnimator(itemAnimator);
         binding.recentList.setAdapter(recentAdapter);
         binding.closeButton.setOnClickListener(v -> finish());
         binding.finishButton.setOnClickListener(v -> showSummaryAndFinish());
@@ -229,6 +235,7 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         }
         binding.lastScanName.setText(getString(R.string.scan_success, student.name));
         binding.lastScanMessage.setText(student.studentNo);
+        pulseResult(binding.lastScanName);
         binding.overlay.flash(true);
         feedback.success();
         recentAdapter.push(new RecentScanAdapter.Entry(student.name, System.currentTimeMillis()));
@@ -244,6 +251,21 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         binding.lastScanName.setText(student.name);
         binding.lastScanMessage.setText(getString(R.string.scan_duplicate, student.name));
         feedback.duplicate();
+    }
+
+    /** 新记录出现时让名字弹一下：缩放 + 回弹，配合覆盖层闪光更容易捕捉最新一条。 */
+    private void pulseResult(View name) {
+        name.animate().cancel();
+        name.setScaleX(0.94f);
+        name.setScaleY(0.94f);
+        name.setAlpha(0.55f);
+        name.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .alpha(1f)
+                .setDuration(240)
+                .setInterpolator(new OvershootInterpolator(1.4f))
+                .start();
     }
 
     @Override
