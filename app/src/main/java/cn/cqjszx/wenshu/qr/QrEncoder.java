@@ -79,14 +79,14 @@ public final class QrEncoder {
     /**
      * 在画布上绘制二维码（含静区）。
      *
-     * @param modulePx  单个模块的像素边长，必须为整数以保证边缘锐利
+     * @param modulePx  单个模块的像素边长；允许小数，模块会吸附到设备像素，边缘依然不抗锯齿
      * @param quietZone 静区模块数，纸质标签建议 2（四周留白由版面提供）
      * @return 实际占用的正方形边长（像素）
      */
-    public static int drawToCanvas(Canvas canvas, Matrix matrix, float left, float top,
-                                   int modulePx, int quietZone) {
+    public static float drawToCanvas(Canvas canvas, Matrix matrix, float left, float top,
+                                     float modulePx, int quietZone) {
         int totalModules = matrix.size() + quietZone * 2;
-        int sizePx = totalModules * modulePx;
+        float sizePx = totalModules * modulePx;
         Paint paint = new Paint();
         paint.setAntiAlias(false);
         paint.setColor(Color.BLACK);
@@ -106,12 +106,11 @@ public final class QrEncoder {
     /** 生成独立 Bitmap，供预览与「导出单张二维码」使用。 */
     public static Bitmap toBitmap(Matrix matrix, int sizePx, int quietZone) {
         int totalModules = matrix.size() + quietZone * 2;
-        int modulePx = Math.max(1, sizePx / totalModules);
+        float modulePx = Math.max(1, sizePx / (float) totalModules);
         Bitmap bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         canvas.drawColor(Color.WHITE);
-        int actual = totalModules * modulePx;
-        float offset = (sizePx - actual) / 2f;
+        float offset = (sizePx - totalModules * modulePx) / 2f;
         drawToCanvas(canvas, matrix, offset, offset, modulePx, quietZone);
         return bitmap;
     }

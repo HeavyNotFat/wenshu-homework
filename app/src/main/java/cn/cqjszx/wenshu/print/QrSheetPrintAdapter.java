@@ -28,17 +28,15 @@ public final class QrSheetPrintAdapter extends PrintDocumentAdapter {
     private final Context context;
     private final List<QrSheetRenderer.Entry> entries;
     private final SheetLayout layout;
-    private final String title;
     private final QrSheetRenderer renderer = new QrSheetRenderer();
 
     private int pageCount;
 
     public QrSheetPrintAdapter(Context context, List<QrSheetRenderer.Entry> entries,
-                               SheetLayout layout, String title) {
+                               SheetLayout layout) {
         this.context = context.getApplicationContext();
         this.entries = new ArrayList<>(entries);
         this.layout = layout;
-        this.title = title;
         this.pageCount = layout.pageCount(entries.size());
     }
 
@@ -84,8 +82,7 @@ public final class QrSheetPrintAdapter extends PrintDocumentAdapter {
                 canvas.drawColor(Color.WHITE);
 
                 Bitmap bitmap = renderer.renderPage(
-                        QrSheetPdfExporter.slice(entries, layout, page), layout, page, pageCount,
-                        title);
+                        QrSheetPdfExporter.slice(entries, layout, page), layout);
                 Rect source = new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight());
                 RectF target = new RectF(0, 0, document.getPageWidth(), document.getPageHeight());
                 canvas.drawBitmap(bitmap, source, target,

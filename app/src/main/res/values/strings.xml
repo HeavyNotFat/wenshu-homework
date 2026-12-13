@@ -128,9 +128,6 @@
 
     <string name="qr_title">二维码打印</string>
     <string name="qr_layout">排版</string>
-    <string name="qr_preset_large">大码 4×6（4.5cm）</string>
-    <string name="qr_preset_compact">紧凑 3×8（3.2cm）</string>
-    <string name="qr_preset_auto">自动适配</string>
     <string name="qr_print">打印</string>
     <string name="qr_export_pdf">导出 PDF</string>
     <string name="qr_export_png">导出图片</string>
@@ -141,7 +138,6 @@
     <string name="qr_export_failed">导出失败：%s</string>
     <string name="qr_no_students">该班级暂无学生</string>
     <string name="qr_print_job">文枢二维码 - %s</string>
-    <string name="qr_warning_overflow">当前排版下每格 %.1fcm，纸面放不下，已自动调整行列。</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_server">服务器</string>

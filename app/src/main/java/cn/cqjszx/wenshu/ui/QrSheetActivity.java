@@ -146,6 +146,7 @@ public class QrSheetActivity extends BaseActivity {
         int capacity = layout.getPageCapacity();
         float qrMm = layout.actualQrMm(entries.isEmpty() ? 37 : entries.get(0).matrix.size());
         binding.sheetInfo.setText(getString(R.string.qr_generated, pageCount, capacity)
+                + " · " + layout.getColumns() + "×" + layout.getRows()
                 + " · 码 " + String.format(java.util.Locale.CHINA, "%.1f", qrMm / 10f) + "cm");
         binding.pageIndicator.setText(getString(R.string.qr_page_of, currentPage + 1,
                 Math.max(1, pageCount)));
@@ -176,8 +177,7 @@ public class QrSheetActivity extends BaseActivity {
         repository.executors().light(() -> {
             try {
                 Bitmap full = renderer.renderPage(
-                        QrSheetPdfExporter.slice(entries, layout, page), layout, page, pageCount,
-                        title());
+                        QrSheetPdfExporter.slice(entries, layout, page), layout);
                 int targetWidth = Math.min(1080, full.getWidth());
                 int targetHeight = (int) (full.getHeight() * (targetWidth / (float) full.getWidth()));
                 Bitmap scaled = Bitmap.createScaledBitmap(full, targetWidth, targetHeight, true);
@@ -309,15 +309,13 @@ public class QrSheetActivity extends BaseActivity {
         return SheetLayout.Preset.LARGE;
     }
 
-    private String title() {
-        return (className == null ? "" : className + " · ") + "学生二维码";
-    }
-
     private void showLayoutDialog() {
         SheetLayout.Preset[] presets = SheetLayout.Preset.values();
         String[] labels = new String[presets.length];
         for (int i = 0; i < presets.length; i++) {
-            labels[i] = presets[i].label;
+            SheetLayout probe = SheetLayout.forPreset(presets[i], SheetLayout.DEFAULT_DPI);
+            labels[i] = presets[i].label + " · " + probe.getColumns() + "×" + probe.getRows()
+                    + " · " + probe.getPageCapacity() + "/页";
         }
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.qr_layout)
@@ -348,7 +346,7 @@ public class QrSheetActivity extends BaseActivity {
             toast("当前设备不支持打印服务");
             return;
         }
-        QrSheetPrintAdapter adapter = new QrSheetPrintAdapter(this, entries, layout, title());
+        QrSheetPrintAdapter adapter = new QrSheetPrintAdapter(this, entries, layout);
         PrintAttributes attributes = new PrintAttributes.Builder()
                 .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                 .setResolution(new PrintAttributes.Resolution("wenshu300", "300dpi", 300, 300))
@@ -365,7 +363,7 @@ public class QrSheetActivity extends BaseActivity {
         showBusy(getString(R.string.qr_generating));
         repository.executors().disk(() -> {
             try {
-                Uri uri = new QrSheetPdfExporter(this).export(entries, layout, title(),
+                Uri uri = new QrSheetPdfExporter(this).export(entries, layout,
                         sheetBaseName() + ".pdf");
                 repository.executors().main(() -> {
                     dismissBusy();
@@ -393,8 +391,7 @@ public class QrSheetActivity extends BaseActivity {
         repository.executors().light(() -> {
             try {
                 Bitmap bitmap = renderer.renderPage(
-                        QrSheetPdfExporter.slice(entries, layout, page), layout, page, pageCount,
-                        title());
+                        QrSheetPdfExporter.slice(entries, layout, page), layout);
                 String displayName = fileName("第" + (page + 1) + "页") + ".png";
                 Uri uri = MediaStoreExport.savePng(this, bitmap,
                         fileName("第" + (page + 1) + "页"));

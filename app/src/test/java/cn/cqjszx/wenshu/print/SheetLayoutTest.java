@@ -5,10 +5,11 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** A4 版面几何：任何格子都必须落在纸张内，分页数量与容量自洽。 */
+/** A4 版面几何：码尺寸固定、四边只留打印边距、格子紧贴无间隙、分页数量与容量自洽。 */
 public class SheetLayoutTest {
 
     private static final int DPI = SheetLayout.DEFAULT_DPI;
+    private static final int MARGIN_PX = Math.round(SheetLayout.mmToPx(SheetLayout.MIN_MARGIN_MM, DPI));
 
     @Test
     public void a4PixelSizeAt300Dpi() {
@@ -18,11 +19,38 @@ public class SheetLayoutTest {
     }
 
     @Test
-    public void largePresetFitsFourByFiveOnOnePage() {
+    public void marginsStayPrinterSafe() {
+        for (SheetLayout.Preset preset : SheetLayout.Preset.values()) {
+            SheetLayout layout = SheetLayout.forPreset(preset, DPI);
+            int rightMargin = layout.getPageWidthPx() - layout.columnLeft(layout.getColumns());
+            int bottomMargin = layout.getPageHeightPx() - layout.rowTop(layout.getRows());
+            assertTrue(preset + " 左边距 " + layout.getContentLeftPx(),
+                    layout.getContentLeftPx() >= MARGIN_PX - 1);
+            assertTrue(preset + " 上边距 " + layout.getContentTopPx(),
+                    layout.getContentTopPx() >= MARGIN_PX - 1);
+            assertTrue(preset + " 右边距 " + rightMargin, rightMargin >= MARGIN_PX - 1);
+            assertTrue(preset + " 下边距 " + bottomMargin, bottomMargin >= MARGIN_PX - 1);
+        }
+    }
+
+    @Test
+    public void tilesTouchWithoutGaps() {
         SheetLayout layout = SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI);
-        assertEquals(4, layout.getColumns());
-        assertEquals(5, layout.getRows());
-        assertEquals(20, layout.getPageCapacity());
+        for (int index = 0; index + 1 < layout.getPageCapacity(); index++) {
+            if ((index + 1) % layout.getColumns() != 0) {
+                assertEquals("第 " + index + " 格右边应紧贴下一格",
+                        layout.tileLeft(index) + layout.getTileWidthPx(), layout.tileLeft(index + 1));
+            }
+        }
+        assertEquals(layout.tileTop(0) + layout.getTileHeightPx(),
+                layout.tileTop(layout.getColumns()));
+    }
+
+    @Test
+    public void presetsFillPageWithExpectedCapacity() {
+        assertEquals(30, SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI).getPageCapacity());
+        assertEquals(42, SheetLayout.forPreset(SheetLayout.Preset.MEDIUM, DPI).getPageCapacity());
+        assertEquals(56, SheetLayout.forPreset(SheetLayout.Preset.COMPACT, DPI).getPageCapacity());
     }
 
     @Test
@@ -30,9 +58,24 @@ public class SheetLayoutTest {
         SheetLayout large = SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI);
         SheetLayout medium = SheetLayout.forPreset(SheetLayout.Preset.MEDIUM, DPI);
         SheetLayout compact = SheetLayout.forPreset(SheetLayout.Preset.COMPACT, DPI);
-        assertTrue(medium.getPageCapacity() >= large.getPageCapacity());
+        assertTrue(medium.getPageCapacity() > large.getPageCapacity());
         assertTrue(compact.getPageCapacity() > medium.getPageCapacity());
-        assertTrue(large.getQrSizeMm() > compact.getQrSizeMm());
+        assertTrue(large.getQrSizeMm() > medium.getQrSizeMm());
+        assertTrue(medium.getQrSizeMm() > compact.getQrSizeMm());
+    }
+
+    @Test
+    public void printedQrKeepsPresetSize() {
+        // 典型载荷（约 82 字符）编出来是 37 模块的版本
+        assertQrAround(35f, SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI));
+        assertQrAround(30f, SheetLayout.forPreset(SheetLayout.Preset.MEDIUM, DPI));
+        assertQrAround(25f, SheetLayout.forPreset(SheetLayout.Preset.COMPACT, DPI));
+    }
+
+    private static void assertQrAround(float expectedMm, SheetLayout layout) {
+        float actualMm = layout.actualQrMm(37);
+        assertTrue("实际 " + actualMm + "mm，期望 " + expectedMm + "mm",
+                Math.abs(actualMm - expectedMm) <= 0.3f);
     }
 
     @Test
@@ -42,25 +85,14 @@ public class SheetLayoutTest {
             for (int index = 0; index < layout.getPageCapacity(); index++) {
                 int left = layout.tileLeft(index);
                 int top = layout.tileTop(index);
-                int right = left + layout.getTileWidthPx();
-                int bottom = top + layout.getTileHeightPx();
-                assertTrue(preset + " 第 " + index + " 格越过左边",
-                        left >= 0);
-                assertTrue(preset + " 第 " + index + " 格越过上边",
-                        top >= 0);
+                assertTrue(preset + " 第 " + index + " 格越过左边", left >= MARGIN_PX - 1);
+                assertTrue(preset + " 第 " + index + " 格越过上边", top >= MARGIN_PX - 1);
                 assertTrue(preset + " 第 " + index + " 格越过右边",
-                        right <= layout.getPageWidthPx());
+                        left + layout.getTileWidthPx() <= layout.getPageWidthPx() - MARGIN_PX + 1);
                 assertTrue(preset + " 第 " + index + " 格越过下边",
-                        bottom <= layout.getPageHeightPx());
+                        top + layout.getTileHeightPx() <= layout.getPageHeightPx() - MARGIN_PX + 1);
             }
         }
-    }
-
-    @Test
-    public void tilesDoNotOverlap() {
-        SheetLayout layout = SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI);
-        int firstRight = layout.tileLeft(0) + layout.getTileWidthPx();
-        assertTrue("同一行相邻格子需留出间距", layout.tileLeft(1) >= firstRight + layout.getGapPx());
     }
 
     @Test
@@ -70,15 +102,7 @@ public class SheetLayoutTest {
         assertEquals(1, layout.pageCount(1));
         assertEquals(1, layout.pageCount(layout.getPageCapacity()));
         assertEquals(2, layout.pageCount(layout.getPageCapacity() + 1));
-        assertEquals(4, layout.pageCount(62));
-    }
-
-    @Test
-    public void largeQrActuallyReachesAboutFourCentimeters() {
-        SheetLayout layout = SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI);
-        // 典型载荷（约 82 字符）编出来是 37 模块的版本
-        float actualMm = layout.actualQrMm(37);
-        assertTrue("实际黑块约 4cm，当前 " + actualMm, actualMm >= 38f && actualMm <= 43f);
+        assertEquals(3, layout.pageCount(62));
     }
 
     @Test
@@ -87,15 +111,8 @@ public class SheetLayoutTest {
         assertEquals(3, layout.getColumns());
         assertEquals(8, layout.getRows());
         assertEquals(24, layout.getPageCapacity());
-        assertTrue(layout.getQrSizeMm() > 0);
-    }
-
-    @Test
-    public void gridIsHorizontallyCentered() {
-        SheetLayout layout = SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI);
-        int leftMargin = layout.tileLeft(0);
-        int rightMargin = layout.getPageWidthPx()
-                - (layout.tileLeft(layout.getColumns() - 1) + layout.getTileWidthPx());
-        assertTrue(Math.abs(leftMargin - rightMargin) <= 2);
+        assertTrue("二维码不能小于 " + SheetLayout.MIN_BLOCK_MM + "mm",
+                layout.getQrBlockMm() + 0.01f >= SheetLayout.MIN_BLOCK_MM);
+        assertTrue(layout.getContentLeftPx() >= MARGIN_PX - 1);
     }
 }

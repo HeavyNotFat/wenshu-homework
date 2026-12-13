@@ -33,21 +33,20 @@ public final class QrSheetPdfExporter {
      *
      * @param entries 全部学生条目
      * @param layout  300DPI 版面
-     * @param title   页眉标题
      * @return MediaStore 中的文件 Uri
      */
-    public Uri export(List<QrSheetRenderer.Entry> entries, SheetLayout layout, String title,
+    public Uri export(List<QrSheetRenderer.Entry> entries, SheetLayout layout,
                       String displayName) throws IOException {
         int pageCount = layout.pageCount(entries.size());
         if (pageCount <= 0) {
             throw new IOException("没有可导出的学生");
         }
         return MediaStoreExport.savePdf(context, displayName, stream -> writePdf(stream, entries,
-                layout, title, pageCount));
+                layout, pageCount));
     }
 
     private void writePdf(OutputStream stream, List<QrSheetRenderer.Entry> entries,
-                          SheetLayout layout, String title, int pageCount) throws IOException {
+                          SheetLayout layout, int pageCount) throws IOException {
         PdfDocument document = new PdfDocument();
         try {
             for (int page = 0; page < pageCount; page++) {
@@ -57,7 +56,7 @@ public final class QrSheetPdfExporter {
                 Canvas canvas = pdfPage.getCanvas();
                 canvas.drawColor(Color.WHITE);
                 android.graphics.Bitmap bitmap = renderer.renderPage(
-                        slice(entries, layout, page), layout, page, pageCount, title);
+                        slice(entries, layout, page), layout);
                 android.graphics.Rect source = new android.graphics.Rect(
                         0, 0, bitmap.getWidth(), bitmap.getHeight());
                 android.graphics.RectF target =

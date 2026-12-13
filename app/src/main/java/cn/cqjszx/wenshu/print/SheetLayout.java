@@ -3,11 +3,11 @@ package cn.cqjszx.wenshu.print;
 /**
  * A4 打印版面计算：纯几何，可在 JVM 单元测试中直接断言。
  *
- * <p>纸张固定 A4 纵向。网格从内容区左上角逐行铺开，行列数由「二维码边长 + 文字行高 + 间距」
- * 反推，保证不会溢出纸张；每个格子的位置以像素表示，300DPI 下 1mm ≈ 11.81px。
+ * <p>边框只留打印机不可打印区（5mm），其余全是「二维码 + 姓名学号」卡片，卡片之间没有间距、
+ * 没有圆角，裁切线正好落在卡片边界上。
  *
- * <p>版面约定：每格 = 二维码（含 2 模块静区）+ 下方姓名/学号一行；
- * 顶部与底部留出页眉页脚空间，但不参与网格计算。
+ * <p>二维码本身尺寸固定（2.5 / 3.0 / 3.5cm），行列数由「这个尺寸在一张 A4 上最多排几个」反推，
+ * 排完剩下的零头平均分到四边。尺寸按毫米定义、像素只做换算，换 DPI 版面不变。
  */
 public final class SheetLayout {
 
@@ -15,26 +15,28 @@ public final class SheetLayout {
     public static final float A4_HEIGHT_MM = 297f;
     public static final int DEFAULT_DPI = 300;
 
-    /** 页边距与间距（毫米）。 */
-    private static final float MARGIN_LEFT_RIGHT_MM = 8f;
-    private static final float CONTENT_TOP_MM = 12f;
-    private static final float CONTENT_BOTTOM_MM = 8f;
-    private static final float GAP_MM = 3f;
-    /** 二维码四周留给静区的内边距。 */
-    private static final float PADDING_MM = 0.5f;
-    /** 姓名与学号那一行的高度。 */
-    private static final float TEXT_HEIGHT_MM = 6f;
-    /** 二维码静区模块数；2 模块足以在白纸上稳定识别，同时不浪费版面。 */
+    /** 打印机边距：多数激光/喷墨机边 4~6mm 打不出来，留 5mm 刚好不裁到内容。 */
+    public static final float MIN_MARGIN_MM = 5f;
+    /** 每格底部姓名 + 学号那一行的高度。 */
+    public static final float LABEL_HEIGHT_MM = 6.5f;
+    /** 二维码静区模块数；2 模块足够稳定识别，相邻两格拼起来正好是标准 4 模块。 */
     public static final int QUIET_ZONE_MODULES = 2;
+    /** 典型载荷（82 字符 AES-GCM）编出来是 37 模块，版面按它预留静区。 */
+    public static final int NOMINAL_MODULES = 37;
+    /** 手动行列数上限，防止输入 999×999 时算出 0.1mm 的码。 */
+    public static final int MAX_GRID_SIDE = 12;
+    /** 再小打印出来就扫不动了，自定义行列低于这个尺寸直接拒绝。 */
+    public static final float MIN_BLOCK_MM = 15f;
 
     public enum Preset {
-        /** 二维码黑块约 4.1cm，A4 上通常 4×5 共 20 个/页。 */
-        LARGE(45f, "大码（约4cm）"),
-        /** 约 3.1cm 码，通常 4×6 共 24 个/页。 */
-        MEDIUM(37f, "中码（约3.1cm）"),
-        /** 约 2.5cm 码，通常 5×7 共 35 个/页。 */
-        COMPACT(30f, "小码（约2.5cm）");
+        /** 码本身 3.5cm，一页 5×6 共 30 个。 */
+        LARGE(35f, "大码 3.5cm"),
+        /** 码本身 3.0cm，一页 6×7 共 42 个。 */
+        MEDIUM(30f, "中码 3.0cm"),
+        /** 码本身 2.5cm，一页 7×8 共 56 个。 */
+        COMPACT(25f, "小码 2.5cm");
 
+        /** 二维码黑块边长（毫米），不含静区。 */
         public final float qrSizeMm;
         public final String label;
 
@@ -46,74 +48,80 @@ public final class SheetLayout {
 
     private final int dpi;
     private final float qrSizeMm;
-    private final int pageWidthPx;
-    private final int pageHeightPx;
+    private final float blockMm;
     private final int columns;
     private final int rows;
+    private final int pageWidthPx;
+    private final int pageHeightPx;
     private final int tileWidthPx;
     private final int tileHeightPx;
-    private final int gapPx;
+    private final int labelHeightPx;
     private final int contentLeftPx;
     private final int contentTopPx;
-    private final int gridWidthPx;
-    private final int gridHeightPx;
 
-    private SheetLayout(int dpi, float qrSizeMm) {
-        this(dpi, qrSizeMm, 0, 0);
-    }
-
-    /**
-     * @param forcedColumns 大于 0 时使用固定列数（固定网格模式）
-     * @param forcedRows    大于 0 时使用固定行数
-     */
-    private SheetLayout(int dpi, float qrSizeMm, int forcedColumns, int forcedRows) {
+    private SheetLayout(int dpi, float qrSizeMm, float blockMm, int columns, int rows,
+                        int contentLeftPx, int contentTopPx) {
         this.dpi = dpi;
         this.qrSizeMm = qrSizeMm;
+        this.blockMm = blockMm;
+        this.columns = columns;
+        this.rows = rows;
         this.pageWidthPx = Math.round(mmToPx(A4_WIDTH_MM, dpi));
         this.pageHeightPx = Math.round(mmToPx(A4_HEIGHT_MM, dpi));
-        this.gapPx = Math.round(mmToPx(GAP_MM, dpi));
-        this.tileWidthPx = Math.round(mmToPx(qrSizeMm + PADDING_MM * 2, dpi));
-        this.tileHeightPx = Math.round(mmToPx(qrSizeMm + PADDING_MM * 2 + TEXT_HEIGHT_MM, dpi));
-        this.contentTopPx = Math.round(mmToPx(CONTENT_TOP_MM, dpi));
+        this.tileWidthPx = Math.round(mmToPx(blockMm, dpi));
+        this.tileHeightPx = Math.round(mmToPx(blockMm + LABEL_HEIGHT_MM, dpi));
+        this.labelHeightPx = Math.round(mmToPx(LABEL_HEIGHT_MM, dpi));
+        this.contentLeftPx = contentLeftPx;
+        this.contentTopPx = contentTopPx;
+    }
 
-        int marginPx = Math.round(mmToPx(MARGIN_LEFT_RIGHT_MM, dpi));
-        int usableWidth = pageWidthPx - marginPx * 2;
-        int usableHeight = pageHeightPx - contentTopPx
-                - Math.round(mmToPx(CONTENT_BOTTOM_MM, dpi));
-        int fittedColumns = Math.max(1, (usableWidth + gapPx) / (tileWidthPx + gapPx));
-        int fittedRows = Math.max(1, (usableHeight + gapPx) / (tileHeightPx + gapPx));
-        this.columns = forcedColumns > 0 ? Math.min(forcedColumns, fittedColumns) : fittedColumns;
-        this.rows = forcedRows > 0 ? Math.min(forcedRows, fittedRows) : fittedRows;
-        this.gridWidthPx = columns * tileWidthPx + (columns - 1) * gapPx;
-        this.gridHeightPx = rows * tileHeightPx + (rows - 1) * gapPx;
-        // 网格在页内水平居中，打印出来左右留白均匀
-        this.contentLeftPx = Math.max(0, (pageWidthPx - gridWidthPx) / 2);
+    /** 含静区的二维码方块：码越大，两模块静区也按比例变宽。 */
+    private static float blockMmFor(float qrSizeMm) {
+        return qrSizeMm * (NOMINAL_MODULES + QUIET_ZONE_MODULES * 2) / NOMINAL_MODULES;
     }
 
     public static SheetLayout forPreset(Preset preset, int dpi) {
-        return new SheetLayout(dpi, preset.qrSizeMm);
+        int pageWidth = Math.round(mmToPx(A4_WIDTH_MM, dpi));
+        int pageHeight = Math.round(mmToPx(A4_HEIGHT_MM, dpi));
+        int marginPx = Math.round(mmToPx(MIN_MARGIN_MM, dpi));
+        float blockMm = blockMmFor(preset.qrSizeMm);
+        int tileWidth = Math.round(mmToPx(blockMm, dpi));
+        int tileHeight = Math.round(mmToPx(blockMm + LABEL_HEIGHT_MM, dpi));
+        int columns = Math.max(1, (pageWidth - marginPx * 2) / tileWidth);
+        int rows = Math.max(1, (pageHeight - marginPx * 2) / tileHeight);
+        return new SheetLayout(dpi, preset.qrSizeMm, blockMm, columns, rows,
+                (pageWidth - columns * tileWidth) / 2,
+                (pageHeight - rows * tileHeight) / 2);
     }
 
     public static SheetLayout defaults() {
         return forPreset(Preset.LARGE, DEFAULT_DPI);
     }
 
-    public static float mmToPx(float mm, int dpi) {
-        return mm / 25.4f * dpi;
+    /** 指定行列数时的版面：格子均分纸张，二维码按放得下的最大尺寸绘制。 */
+    public static SheetLayout forFixedGrid(int columns, int rows, int dpi) {
+        int pageWidth = Math.round(mmToPx(A4_WIDTH_MM, dpi));
+        int pageHeight = Math.round(mmToPx(A4_HEIGHT_MM, dpi));
+        int marginPx = Math.round(mmToPx(MIN_MARGIN_MM, dpi));
+        int safeColumns = clampSide(columns);
+        int safeRows = clampSide(rows);
+        int tileWidth = (pageWidth - marginPx * 2) / safeColumns;
+        int tileHeight = (pageHeight - marginPx * 2) / safeRows;
+        int labelHeight = Math.round(mmToPx(LABEL_HEIGHT_MM, dpi));
+        float blockMm = Math.min(tileWidth, tileHeight - labelHeight) / mmToPx(1f, dpi);
+        float qrSizeMm = blockMm * NOMINAL_MODULES
+                / (NOMINAL_MODULES + QUIET_ZONE_MODULES * 2);
+        return new SheetLayout(dpi, qrSizeMm, blockMm, safeColumns, safeRows,
+                marginPx + (pageWidth - marginPx * 2 - safeColumns * tileWidth) / 2,
+                marginPx + (pageHeight - marginPx * 2 - safeRows * tileHeight) / 2);
     }
 
-    /** 指定行列数时的版面：二维码按能放下的最大尺寸收缩，并保持请求的行列数。 */
-    public static SheetLayout forFixedGrid(int columns, int rows, int dpi) {
-        int safeColumns = Math.max(1, columns);
-        int safeRows = Math.max(1, rows);
-        float usableWidth = A4_WIDTH_MM - MARGIN_LEFT_RIGHT_MM * 2;
-        float usableHeight = A4_HEIGHT_MM - CONTENT_TOP_MM - CONTENT_BOTTOM_MM;
-        float qrByWidth = (usableWidth - (safeColumns - 1) * GAP_MM) / safeColumns
-                - PADDING_MM * 2;
-        float qrByHeight = (usableHeight - (safeRows - 1) * GAP_MM) / safeRows
-                - PADDING_MM * 2 - TEXT_HEIGHT_MM;
-        float qr = Math.max(18f, Math.min(qrByWidth, qrByHeight));
-        return new SheetLayout(dpi, qr, safeColumns, safeRows);
+    private static int clampSide(int side) {
+        return Math.max(1, Math.min(MAX_GRID_SIDE, side));
+    }
+
+    public static float mmToPx(float mm, int dpi) {
+        return mm / 25.4f * dpi;
     }
 
     public int getDpi() {
@@ -136,24 +144,27 @@ public final class SheetLayout {
         return rows;
     }
 
+    /** 卡片宽度：二维码方块（含静区）刚好填满。 */
     public int getTileWidthPx() {
         return tileWidthPx;
     }
 
+    /** 卡片高度：二维码方块 + 姓名学号行，格子之间不留空白。 */
     public int getTileHeightPx() {
         return tileHeightPx;
     }
 
-    public int getGapPx() {
-        return gapPx;
+    public int getLabelHeightPx() {
+        return labelHeightPx;
     }
 
-    public int getQrAreaPx() {
-        return Math.round(mmToPx(qrSizeMm + PADDING_MM * 2, dpi));
-    }
-
+    /** 二维码黑块边长（毫米），不含静区。 */
     public float getQrSizeMm() {
         return qrSizeMm;
+    }
+
+    public float getQrBlockMm() {
+        return blockMm;
     }
 
     public int getContentLeftPx() {
@@ -164,8 +175,12 @@ public final class SheetLayout {
         return contentTopPx;
     }
 
-    public int getTextHeightPx() {
-        return Math.round(mmToPx(TEXT_HEIGHT_MM, dpi));
+    public int getGridWidthPx() {
+        return columns * tileWidthPx;
+    }
+
+    public int getGridHeightPx() {
+        return rows * tileHeightPx;
     }
 
     public int getPageCapacity() {
@@ -181,32 +196,27 @@ public final class SheetLayout {
 
     /** 每个格子的左上角坐标（整页坐标系，像素）。 */
     public int tileLeft(int indexInPage) {
-        int column = indexInPage % columns;
-        return contentLeftPx + column * (tileWidthPx + gapPx);
+        return columnLeft(indexInPage % columns);
     }
 
     public int tileTop(int indexInPage) {
-        int row = indexInPage / columns;
-        return contentTopPx + row * (tileHeightPx + gapPx);
+        return rowTop(indexInPage / columns);
     }
 
-    /** 网格整体水平居中，打印出来左右留白更均匀。 */
-    public int gridLeft() {
-        return Math.max(0, (pageWidthPx - gridWidthPx) / 2);
+    /** 第 column 条裁剪竖线的 x 坐标；0 是左边框，columns 是右边框。 */
+    public int columnLeft(int column) {
+        return contentLeftPx + column * tileWidthPx;
     }
 
-    public int gridHeightPx() {
-        return gridHeightPx;
+    /** 第 row 条裁剪横线的 y 坐标；0 是上边框，rows 是下边框。 */
+    public int rowTop(int row) {
+        return contentTopPx + row * tileHeightPx;
     }
 
-    public int gridWidthPx() {
-        return gridWidthPx;
-    }
-
-    /** 实际二维码（黑块区域）直径，单位毫米，用于界面提示。 */
+    /** 实际二维码（黑块区域）边长，单位毫米；按整数/小数字模块绘制后与目标值略有出入。 */
     public float actualQrMm(int modules) {
-        int available = getQrAreaPx();
-        int modulePx = Math.max(1, available / (modules + QUIET_ZONE_MODULES * 2));
+        float modulePx = Math.min(mmToPx(qrSizeMm, dpi) / modules,
+                tileWidthPx / (float) (modules + QUIET_ZONE_MODULES * 2));
         return modulePx * modules / mmToPx(1f, dpi);
     }
 }
