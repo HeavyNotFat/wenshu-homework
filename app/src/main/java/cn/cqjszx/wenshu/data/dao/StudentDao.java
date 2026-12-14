@@ -16,9 +16,6 @@ public interface StudentDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     long insertIgnore(Student student);
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    List<Long> upsertAll(List<Student> students);
-
     @Update
     void update(Student student);
 
@@ -28,10 +25,6 @@ public interface StudentDao {
     @Query("SELECT * FROM students WHERE classId = :classId AND deleted = 0 "
             + "ORDER BY seatNo, studentNo")
     List<Student> listByClass(long classId);
-
-    @Query("SELECT * FROM students WHERE classId = :classId AND deleted = 0 "
-            + "ORDER BY seatNo, studentNo")
-    List<Student> listAllForClass(long classId);
 
     @Query("SELECT * FROM students WHERE classId = :classId AND deleted = 0 "
             + "AND (name LIKE '%' || :query || '%' OR studentNo LIKE '%' || :query || '%') "
@@ -44,12 +37,6 @@ public interface StudentDao {
 
     @Query("SELECT * FROM students WHERE remoteId = :remoteId LIMIT 1")
     Student byRemoteId(String remoteId);
-
-    @Query("SELECT COUNT(*) FROM students WHERE classId = :classId AND deleted = 0")
-    int countByClass(long classId);
-
-    @Query("DELETE FROM students WHERE name = :name")
-    void deleteByName(String name);
 
     @Query("SELECT * FROM students WHERE updatedAt > :since ORDER BY updatedAt")
     List<Student> changedSince(long since);
