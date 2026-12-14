@@ -92,7 +92,7 @@ public final class AppPrefs {
 
     public String getDeviceName() {
         String value = prefs.getString(KEY_DEVICE_NAME, null);
-        if (value == null || value.trim().isEmpty() || "文枢设备".equals(value.trim())) {
+        if (value == null || value.trim().isEmpty() || "文枢设备".equals(value.trim()) || "作业统计设备".equals(value.trim())) {
             value = defaultDeviceName();
             prefs.edit().putString(KEY_DEVICE_NAME, value).apply();
         }

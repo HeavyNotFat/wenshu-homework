@@ -14,8 +14,6 @@ import android.widget.ImageView;
 
 import androidx.appcompat.app.AlertDialog;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,6 +28,7 @@ import cn.cqjszx.wenshu.print.QrSheetPdfExporter;
 import cn.cqjszx.wenshu.print.QrSheetPrintAdapter;
 import cn.cqjszx.wenshu.print.QrSheetRenderer;
 import cn.cqjszx.wenshu.print.SheetLayout;
+import cn.cqjszx.wenshu.ui.widget.DropdownMenu;
 import cn.cqjszx.wenshu.qr.QrEncoder;
 import cn.cqjszx.wenshu.util.Callback;
 import cn.cqjszx.wenshu.util.MediaStoreExport;
@@ -329,30 +328,28 @@ public class QrSheetActivity extends BaseActivity {
 
     private void showLayoutDialog() {
         SheetLayout.Preset[] presets = SheetLayout.Preset.values();
-        String[] labels = new String[presets.length];
-        for (int i = 0; i < presets.length; i++) {
-            SheetLayout probe = SheetLayout.forPreset(presets[i], SheetLayout.DEFAULT_DPI);
-            labels[i] = presets[i].label + " · " + probe.getColumns() + "×" + probe.getRows()
-                    + " · " + probe.getPageCapacity() + "/页";
+        String current = WenShuApp.get().prefs().getQrLayout();
+        List<DropdownMenu.Item> options = new ArrayList<>();
+        for (SheetLayout.Preset preset : presets) {
+            SheetLayout probe = SheetLayout.forPreset(preset, SheetLayout.DEFAULT_DPI);
+            options.add(new DropdownMenu.Item(preset.label + " · " + probe.getColumns()
+                    + "×" + probe.getRows() + " · " + probe.getPageCapacity() + "/页",
+                    0, preset.name().equals(current)));
         }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.qr_layout)
-                .setItems(labels, (dialog, which) -> {
-                    WenShuApp.get().prefs().setQrLayout(presets[which].name());
-                    layout = SheetLayout.forPreset(presets[which], SheetLayout.DEFAULT_DPI);
-                    pageCount = layout.pageCount(entries.size());
-                    currentPage = Math.min(currentPage, Math.max(0, pageCount - 1));
-                    pageAnimating = false;
-                    binding.sheetPreview.setRotationY(0f);
-                    binding.sheetPreview.setAlpha(1f);
-                    binding.sheetPreview.setTranslationX(0f);
-                    binding.sheetPreviewNext.setVisibility(View.GONE);
-                    binding.sheetPreviewNext.setImageDrawable(null);
-                    updateInfo();
-                    renderPreview();
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        DropdownMenu.show(binding.layoutButton, getString(R.string.qr_layout), options, index -> {
+            WenShuApp.get().prefs().setQrLayout(presets[index].name());
+            layout = SheetLayout.forPreset(presets[index], SheetLayout.DEFAULT_DPI);
+            pageCount = layout.pageCount(entries.size());
+            currentPage = Math.min(currentPage, Math.max(0, pageCount - 1));
+            pageAnimating = false;
+            binding.sheetPreview.setRotationY(0f);
+            binding.sheetPreview.setAlpha(1f);
+            binding.sheetPreview.setTranslationX(0f);
+            binding.sheetPreviewNext.setVisibility(View.GONE);
+            binding.sheetPreviewNext.setImageDrawable(null);
+            updateInfo();
+            renderPreview();
+        });
     }
 
     private void printSheet() {
@@ -449,7 +446,7 @@ public class QrSheetActivity extends BaseActivity {
     }
 
     private String sheetBaseName() {
-        String name = "文枢-" + (className == null || className.isEmpty() ? "班级" : className)
+        String name = "作业统计-" + (className == null || className.isEmpty() ? "班级" : className)
                 + "-二维码";
         return name.replaceAll("[\\\\/:*?\"<>|]", "_");
     }

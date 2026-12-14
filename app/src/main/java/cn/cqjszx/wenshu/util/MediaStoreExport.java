@@ -12,14 +12,14 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 /**
- * 分区存储下的导出入口：统一写入「下载/文枢」，不申请任何存储权限。
+ * 分区存储下的导出入口：统一写入「下载/作业统计」，不申请任何存储权限。
  *
  * <p>API 29 起可直接用 MediaStore 占位插入（IS_PENDING），写完再置为可见，
  * 避免半成品文件被相册或文件管理器扫到。
  */
 public final class MediaStoreExport {
 
-    public static final String FOLDER = "文枢";
+    public static final String FOLDER = "作业统计";
     public static final String XLSX_MIME =
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -77,7 +77,7 @@ public final class MediaStoreExport {
         return writeContent(context, values, stream -> stream.write(bytes));
     }
 
-    /** 云端下载：MIME 与文件名由服务端记录决定，统一写入「下载/文枢」。 */
+    /** 云端下载：MIME 与文件名由服务端记录决定，统一写入「下载/作业统计」。 */
     public static Uri saveBinary(Context context, String displayName, String mimeType,
                                  byte[] bytes) throws IOException {
         ContentValues values = new ContentValues();

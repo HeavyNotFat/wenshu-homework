@@ -44,5 +44,12 @@
     <color name="button_gradient_start">#4C8DFF</color>
     <color name="button_gradient_end">#2563EB</color>
     <color name="docs_background">#F6F8FC</color>
+    <color name="liquid_fill_top">#A8FFFFFF</color>
+    <color name="liquid_fill_bottom">#59FFFFFF</color>
+    <color name="liquid_stroke">#CCFFFFFF</color>
+    <color name="liquid_highlight">#D9FFFFFF</color>
+    <color name="liquid_shadow">#140A1B3D</color>
+    <color name="liquid_sheen">#59FFFFFF</color>
+    <color name="liquid_pink">#FF7AAE</color>
 </resources>
 

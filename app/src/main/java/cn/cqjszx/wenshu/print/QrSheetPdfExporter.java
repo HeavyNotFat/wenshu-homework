@@ -29,7 +29,7 @@ public final class QrSheetPdfExporter {
     }
 
     /**
-     * 导出全部页面到「下载/文枢」。
+     * 导出全部页面到「下载/作业统计」。
      *
      * @param entries 全部学生条目
      * @param layout  300DPI 版面

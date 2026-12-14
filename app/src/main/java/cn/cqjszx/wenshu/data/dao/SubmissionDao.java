@@ -26,6 +26,13 @@ public interface SubmissionDao {
     @Query("SELECT COUNT(*) FROM submissions WHERE homeworkId = :homeworkId")
     int countForHomework(long homeworkId);
 
+    @Query("SELECT COUNT(*) FROM submissions WHERE homeworkId = :homeworkId AND status = 1")
+    int countLate(long homeworkId);
+
+    @Query("UPDATE submissions SET status = :status WHERE homeworkId = :homeworkId "
+            + "AND studentId = :studentId")
+    void updateStatus(long homeworkId, long studentId, int status);
+
     @Query("SELECT DISTINCT subject FROM homeworks WHERE subject IS NOT NULL "
             + "AND subject <> '' AND deleted = 0 AND (:classId <= 0 OR classId = :classId) "
             + "ORDER BY subject")
@@ -40,7 +47,7 @@ public interface SubmissionDao {
     @Query("SELECT c.id AS classId, c.name AS className, s.studentNo AS studentNo, "
             + "s.name AS studentName, h.id AS homeworkId, h.title AS homeworkTitle, "
             + "h.createdAt AS homeworkCreatedAt, "
-            + "CASE WHEN sub.studentId IS NULL THEN 0 ELSE 1 END AS submitted "
+            + "CASE WHEN sub.studentId IS NULL OR sub.status = 2 THEN 0 ELSE 1 END AS submitted "
             + "FROM homeworks h "
             + "INNER JOIN classes c ON c.id = h.classId "
             + "INNER JOIN students s ON s.classId = h.classId AND s.deleted = 0 "
@@ -62,8 +69,21 @@ public interface SubmissionDao {
 
     @Query("SELECT s.* FROM students s INNER JOIN submissions sub "
             + "ON sub.studentId = s.id AND sub.homeworkId = :homeworkId "
-            + "WHERE s.classId = :classId AND s.deleted = 0 ORDER BY sub.scannedAt DESC")
+            + "WHERE s.classId = :classId AND s.deleted = 0 AND sub.status <> 2 "
+            + "ORDER BY sub.scannedAt DESC")
     List<Student> listSubmitted(long homeworkId, long classId);
+
+    @Query("SELECT s.* FROM students s INNER JOIN submissions sub "
+            + "ON sub.studentId = s.id AND sub.homeworkId = :homeworkId "
+            + "WHERE s.classId = :classId AND s.deleted = 0 AND sub.status = 2 "
+            + "ORDER BY s.seatNo, s.studentNo")
+    List<Student> listLeave(long homeworkId, long classId);
+
+    @Query("SELECT s.* FROM students s INNER JOIN submissions sub "
+            + "ON sub.studentId = s.id AND sub.homeworkId = :homeworkId "
+            + "WHERE s.classId = :classId AND s.deleted = 0 AND sub.status = 1 "
+            + "ORDER BY sub.scannedAt DESC")
+    List<Student> listLate(long homeworkId, long classId);
 
     @Query("SELECT * FROM submissions WHERE synced = 0 ORDER BY scannedAt")
     List<Submission> listUnsynced();

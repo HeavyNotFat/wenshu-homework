@@ -33,11 +33,33 @@ public final class ClassAdapter extends RecyclerView.Adapter<ClassAdapter.VH> {
     }
 
     public void submit(List<ClassSummary> data) {
+        if (sameClasses(items, data)) {
+            return;
+        }
         items.clear();
         if (data != null) {
             items.addAll(data);
         }
         notifyDataSetChanged();
+    }
+
+    private static boolean sameClasses(List<ClassSummary> current, List<ClassSummary> next) {
+        int size = next == null ? 0 : next.size();
+        if (current.size() != size) {
+            return false;
+        }
+        for (int i = 0; i < size; i++) {
+            ClassSummary a = current.get(i);
+            ClassSummary b = next.get(i);
+            if (a.id != b.id
+                    || a.studentCount != b.studentCount
+                    || a.homeworkCount != b.homeworkCount
+                    || !java.util.Objects.equals(a.name, b.name)
+                    || !java.util.Objects.equals(a.grade, b.grade)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override

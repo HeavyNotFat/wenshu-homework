@@ -6,6 +6,10 @@
         android:title="@string/class_import"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_export_subject"
+        android:title="@string/subject_export_title"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_edit_class"
         android:title="@string/class_edit_title"
         app:showAsAction="never" />

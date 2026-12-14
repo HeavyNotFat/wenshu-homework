@@ -52,6 +52,11 @@
         <item name="android:windowExitAnimation">@anim/dialog_pop_out</item>
     </style>
 
+    <style name="Animation.WenShu.Dropdown" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/dialog_pop_in</item>
+        <item name="android:windowExitAnimation">@anim/dialog_pop_out</item>
+    </style>
+
     <style name="ThemeOverlay.WenShu.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="alertDialogStyle">@style/MaterialAlertDialog.Material3</item>
         <item name="android:windowAnimationStyle">@style/Animation.WenShu.Dialog</item>
@@ -129,6 +134,17 @@
     </style>
 
     <style name="Widget.WenShu.Button.Action.Danger" parent="Widget.WenShu.Button.Action">
+        <item name="android:textColor">@color/error</item>
+        <item name="iconTint">@color/error</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Compact" parent="Widget.WenShu.Button.Action">
+        <item name="android:minHeight">34dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:paddingHorizontal">4dp</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Compact.Danger" parent="Widget.WenShu.Button.Action.Compact">
         <item name="android:textColor">@color/error</item>
         <item name="iconTint">@color/error</item>
     </style>

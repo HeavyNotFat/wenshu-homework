@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature
         android:name="android.hardware.camera.any"
@@ -82,6 +83,15 @@
         <activity
             android:name=".ui.SubjectExportActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".ui.HomeworkStatsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.ManualEntryActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.CloudFilesActivity"

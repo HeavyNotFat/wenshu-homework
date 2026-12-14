@@ -30,6 +30,20 @@
         android:layout_marginTop="3dp"
         android:textAppearance="@style/TextAppearance.WenShu.Caption" />
 
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:fadingEdgeLength="16dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/homeworkDays"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/homeworkProgress"
         android:layout_width="match_parent"
@@ -67,17 +81,23 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/homework_scan"
-            app:icon="@drawable/ic_camera" />
+            android:text="@string/homework_scan_short" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/homeworkReport"
+            android:id="@+id/homeworkAddDay"
             style="@style/Widget.WenShu.Button.Action"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/homework_report"
-            app:icon="@drawable/ic_assignment" />
+            android:text="@string/homework_add_day_action" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/homeworkStats"
+            style="@style/Widget.WenShu.Button.Action"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/homework_stats_short" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/homeworkDelete"
@@ -85,7 +105,6 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/action_delete"
-            app:icon="@drawable/ic_delete" />
+            android:text="@string/action_delete" />
     </LinearLayout>
 </cn.cqjszx.wenshu.ui.widget.GlassCardView>

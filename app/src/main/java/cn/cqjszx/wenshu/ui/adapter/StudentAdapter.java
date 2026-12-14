@@ -22,16 +22,31 @@ public final class StudentAdapter extends RecyclerView.Adapter<StudentAdapter.VH
         void onMore(Student item, View anchor);
     }
 
+    /** 手动录入用：点一行就选中，不显示更多按钮。 */
+    public interface PickListener {
+        void onPick(Student item);
+    }
+
     private final Listener listener;
     private final List<Student> items = new ArrayList<>();
     private final Set<Long> submittedIds = new HashSet<>();
+    private PickListener pickListener;
+    private boolean moreVisible = true;
 
     public StudentAdapter(Listener listener) {
         this.listener = listener;
         setHasStableIds(true);
     }
 
+    public void setPickListener(PickListener pickListener) {
+        this.pickListener = pickListener;
+        this.moreVisible = false;
+    }
+
     public void submit(List<Student> data) {
+        if (sameStudents(items, data)) {
+            return;
+        }
         items.clear();
         if (data != null) {
             items.addAll(data);
@@ -39,12 +54,40 @@ public final class StudentAdapter extends RecyclerView.Adapter<StudentAdapter.VH
         notifyDataSetChanged();
     }
 
+    private static boolean sameStudents(List<Student> current, List<Student> next) {
+        int size = next == null ? 0 : next.size();
+        if (current.size() != size) {
+            return false;
+        }
+        for (int i = 0; i < size; i++) {
+            if (current.get(i) != next.get(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public void setSubmittedIds(Set<Long> ids) {
+        if (ids == null ? submittedIds.isEmpty() : submittedIds.equals(ids)) {
+            return;
+        }
         submittedIds.clear();
         if (ids != null) {
             submittedIds.addAll(ids);
         }
         notifyDataSetChanged();
+    }
+
+    public void markSubmitted(long id) {
+        if (!submittedIds.add(id)) {
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).id == id) {
+                notifyItemChanged(i);
+                return;
+            }
+        }
     }
 
     @Override
@@ -70,7 +113,17 @@ public final class StudentAdapter extends RecyclerView.Adapter<StudentAdapter.VH
         holder.binding.studentAvatar.setText(name.isEmpty() ? "?" : name.substring(0, 1));
         holder.binding.studentStatus.setVisibility(
                 submittedIds.contains(item.id) ? View.VISIBLE : View.GONE);
-        holder.binding.studentMore.setOnClickListener(v -> listener.onMore(item, v));
+        holder.binding.studentMore.setVisibility(moreVisible ? View.VISIBLE : View.GONE);
+        holder.binding.studentMore.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onMore(item, v);
+            }
+        });
+        holder.itemView.setOnClickListener(v -> {
+            if (pickListener != null) {
+                pickListener.onPick(item);
+            }
+        });
     }
 
     @Override

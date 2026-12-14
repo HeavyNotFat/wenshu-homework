@@ -22,8 +22,7 @@ import cn.cqjszx.wenshu.util.MediaStoreExport;
 import cn.cqjszx.wenshu.util.ReportFormatter;
 import cn.cqjszx.wenshu.util.ShareUtils;
 
-/** 未交/已交名单：复制、分享、导出 Excel。 */
-public class ReportActivity extends BaseActivity {
+public class ReportActivity extends BaseActivity implements ReportAdapter.Listener {
 
     public static final String EXTRA_HOMEWORK_ID = "extra_homework_id";
     public static final String EXTRA_CLASS_ID = "extra_class_id";
@@ -42,7 +41,9 @@ public class ReportActivity extends BaseActivity {
 
     private final List<Student> unsubmitted = new ArrayList<>();
     private final List<Student> submitted = new ArrayList<>();
-    private boolean showSubmitted;
+    private final List<Student> leave = new ArrayList<>();
+    private int mode = ReportAdapter.MODE_UNSUBMITTED;
+    private int loadGeneration;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,23 +62,28 @@ public class ReportActivity extends BaseActivity {
                 + (homeworkTitle == null ? "" : homeworkTitle));
         binding.toolbar.setNavigationOnClickListener(v -> finish());
 
-        adapter = new ReportAdapter();
+        adapter = new ReportAdapter(this);
         binding.reportList.setLayoutManager(new androidx.recyclerview.widget.LinearLayoutManager(
                 this));
         binding.reportList.setAdapter(adapter);
+        binding.reportList.setHasFixedSize(true);
 
         binding.tabGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) {
                 return;
             }
-            showSubmitted = checkedId == R.id.tabSubmitted;
+            if (checkedId == R.id.tabSubmitted) {
+                mode = ReportAdapter.MODE_SUBMITTED;
+            } else if (checkedId == R.id.tabLeave) {
+                mode = ReportAdapter.MODE_LEAVE;
+            } else {
+                mode = ReportAdapter.MODE_UNSUBMITTED;
+            }
             render();
         });
         binding.copyButton.setOnClickListener(v -> copyList());
         binding.shareButton.setOnClickListener(v -> shareList());
         binding.exportButton.setOnClickListener(v -> exportExcel());
-
-        load();
     }
 
     @Override
@@ -87,68 +93,134 @@ public class ReportActivity extends BaseActivity {
     }
 
     private void load() {
+        final int generation = ++loadGeneration;
+        final int[] remaining = {3};
         repository.listUnsubmitted(homeworkId, classId, new Callback<List<Student>>() {
             @Override
             public void onSuccess(List<Student> value) {
-                unsubmitted.clear();
-                if (value != null) {
-                    unsubmitted.addAll(value);
+                if (generation != loadGeneration) {
+                    return;
                 }
-                render();
+                replace(unsubmitted, value);
+                finishLoad(generation, remaining);
             }
 
             @Override
             public void onError(Throwable error) {
+                if (generation != loadGeneration) {
+                    return;
+                }
                 Dialogs.showError(ReportActivity.this, error);
+                finishLoad(generation, remaining);
             }
         });
         repository.listSubmitted(homeworkId, classId, new Callback<List<Student>>() {
             @Override
             public void onSuccess(List<Student> value) {
-                submitted.clear();
-                if (value != null) {
-                    submitted.addAll(value);
+                if (generation != loadGeneration) {
+                    return;
                 }
-                render();
+                replace(submitted, value);
+                finishLoad(generation, remaining);
             }
 
             @Override
             public void onError(Throwable error) {
+                if (generation != loadGeneration) {
+                    return;
+                }
                 Dialogs.showError(ReportActivity.this, error);
+                finishLoad(generation, remaining);
+            }
+        });
+        repository.listLeave(homeworkId, classId, new Callback<List<Student>>() {
+            @Override
+            public void onSuccess(List<Student> value) {
+                if (generation != loadGeneration) {
+                    return;
+                }
+                replace(leave, value);
+                finishLoad(generation, remaining);
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                if (generation != loadGeneration) {
+                    return;
+                }
+                Dialogs.showError(ReportActivity.this, error);
+                finishLoad(generation, remaining);
             }
         });
     }
 
+    private static void replace(List<Student> target, List<Student> value) {
+        target.clear();
+        if (value != null) {
+            target.addAll(value);
+        }
+    }
+
+    private void finishLoad(int generation, int[] remaining) {
+        remaining[0]--;
+        if (remaining[0] == 0 && generation == loadGeneration) {
+            render();
+        }
+    }
+
     private List<Student> currentList() {
-        return showSubmitted ? submitted : unsubmitted;
+        if (mode == ReportAdapter.MODE_SUBMITTED) {
+            return submitted;
+        }
+        if (mode == ReportAdapter.MODE_LEAVE) {
+            return leave;
+        }
+        return unsubmitted;
     }
 
     private void render() {
         List<Student> list = currentList();
-        adapter.submit(list, showSubmitted);
+        adapter.submit(list, mode);
         binding.tabUnsubmitted.setText(getString(R.string.report_tab_unsubmitted)
                 + " " + unsubmitted.size());
         binding.tabSubmitted.setText(getString(R.string.report_tab_submitted)
                 + " " + submitted.size());
-        int total = unsubmitted.size() + submitted.size();
-        binding.reportSummary.setText(getString(R.string.report_summary_short,
-                submitted.size(), unsubmitted.size()));
+        binding.tabLeave.setText(getString(R.string.report_tab_leave)
+                + " " + leave.size());
+        binding.reportSummary.setText(getString(R.string.report_summary_full,
+                submitted.size(), unsubmitted.size(), leave.size()));
         boolean empty = list.isEmpty();
         binding.reportEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
         binding.reportList.setVisibility(empty ? View.GONE : View.VISIBLE);
-        binding.reportEmpty.setText(showSubmitted ? "还没有已交记录"
-                : getString(R.string.report_all_done));
-        binding.exportButton.setEnabled(total > 0);
+        if (mode == ReportAdapter.MODE_SUBMITTED) {
+            binding.reportEmpty.setText(R.string.report_empty_submitted);
+        } else if (mode == ReportAdapter.MODE_LEAVE) {
+            binding.reportEmpty.setText(R.string.report_empty_leave);
+        } else {
+            binding.reportEmpty.setText(R.string.report_all_done);
+        }
+        binding.exportButton.setEnabled(!submitted.isEmpty() || !unsubmitted.isEmpty()
+                || !leave.isEmpty());
         binding.copyButton.setEnabled(!list.isEmpty());
         binding.shareButton.setEnabled(!list.isEmpty());
     }
 
     private String buildText() {
-        if (showSubmitted) {
+        if (mode == ReportAdapter.MODE_SUBMITTED) {
             StringBuilder sb = new StringBuilder("【" + (className == null ? "" : className)
                     + "】" + (homeworkTitle == null ? "" : homeworkTitle) + " 已交名单（共 "
                     + submitted.size() + " 人）");
             for (Student student : submitted) {
+                sb.append('\n').append(student.name).append("（").append(student.studentNo)
+                        .append("）");
+            }
+            return sb.toString();
+        }
+        if (mode == ReportAdapter.MODE_LEAVE) {
+            StringBuilder sb = new StringBuilder("【" + (className == null ? "" : className)
+                    + "】" + (homeworkTitle == null ? "" : homeworkTitle) + " 请假名单（共 "
+                    + leave.size() + " 人）");
+            for (Student student : leave) {
                 sb.append('\n').append(student.name).append("（").append(student.studentNo)
                         .append("）");
             }
@@ -166,11 +238,43 @@ public class ReportActivity extends BaseActivity {
         ShareUtils.shareText(this, getString(R.string.report_title), buildText());
     }
 
-    /** 生成 Excel（汇总 + 未交 + 已交），成功后进入导出完成页，由用户决定分享或同步。 */
+    @Override
+    public void onMark(Student item, int status) {
+        if (status == ReportAdapter.ACTION_MISSING) {
+            repository.undoSubmission(homeworkId, item.id, new Callback<Void>() {
+                @Override
+                public void onSuccess(Void value) {
+                    toast(getString(R.string.cell_saved));
+                    load();
+                }
+
+                @Override
+                public void onError(Throwable error) {
+                    Dialogs.showError(ReportActivity.this, error);
+                }
+            });
+            return;
+        }
+        repository.recordSubmission(homeworkId, item.id, status, new Callback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean value) {
+                toast(getString(R.string.cell_saved));
+                load();
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                Dialogs.showError(ReportActivity.this, error);
+            }
+        });
+    }
+
     private void exportExcel() {
         final List<Student> submittedSnapshot = new ArrayList<>(submitted);
         final List<Student> unsubmittedSnapshot = new ArrayList<>(unsubmitted);
-        if (submittedSnapshot.isEmpty() && unsubmittedSnapshot.isEmpty()) {
+        final List<Student> leaveSnapshot = new ArrayList<>(leave);
+        if (submittedSnapshot.isEmpty() && unsubmittedSnapshot.isEmpty()
+                && leaveSnapshot.isEmpty()) {
             return;
         }
         AlertDialog busy = BusyDialog.show(this, getString(R.string.report_exporting));
@@ -182,6 +286,7 @@ public class ReportActivity extends BaseActivity {
                 data.subject = subject;
                 data.submitted.addAll(submittedSnapshot);
                 data.unsubmitted.addAll(unsubmittedSnapshot);
+                data.leave.addAll(leaveSnapshot);
                 data.exportedAt = System.currentTimeMillis();
 
                 byte[] bytes = ReportExcelExporter.build(data);

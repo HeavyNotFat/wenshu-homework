@@ -34,6 +34,20 @@ mysql --socket=/tmp/mysql.sock -u wenshu_cqjszx_cn -p -D wenshu_cqjszx_cn
 redis-cli --scan --pattern 'wenshu:*'
 ```
 
+## 应用更新
+
+客户端通过 `GET /api/v1/app/latest` 读取 `api/update.json`，直接连接 `wenshu.cqjszx.cn`。
+APK 放到站点的 `download/` 目录：
+
+```bash
+SITE=/www/wwwroot/wenshu.cqjszx.cn
+install -d -o www -g www -m 755 $SITE/download
+install -o www -g www -m 644 wenshu-2.4.apk $SITE/download/wenshu-2.4.apk
+install -o www -g www -m 644 update.json $SITE/api/update.json
+```
+
+`update.json` 字段：`versionCode`、`versionName`、`url`、`notes`、`size`。参照 `server/php/update.example.json`。
+
 ## 阿里云登录服务
 
 - 短信验证码由 `dypnsapi` 的 `SendSmsVerifyCode` 发送，并由 `CheckSmsVerifyCode` 核验。

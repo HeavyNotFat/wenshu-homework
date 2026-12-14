@@ -65,7 +65,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
-                    android:text="@string/class_detail_new_homework"
+                    android:text="@string/homework_new_item"
                     app:icon="@drawable/ic_add" />
             </LinearLayout>
         </FrameLayout>
@@ -139,7 +139,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="@string/subject_export_title"
+                    android:text="@string/class_detail_export_stats"
                     app:icon="@drawable/ic_assignment" />
 
                 <TextView
@@ -158,7 +158,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
             android:layout_margin="20dp"
-            android:text="@string/class_detail_new_homework"
+            android:text="@string/homework_new_item"
             android:textColor="@color/on_primary"
             app:backgroundTint="@color/primary"
             app:icon="@drawable/ic_add"

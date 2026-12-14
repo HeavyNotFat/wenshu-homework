@@ -27,7 +27,12 @@ public final class XlsxWriter {
         /** 已交状态：绿色加粗居中。 */
         STATUS_OK(3),
         /** 未交状态：红色加粗居中。 */
-        STATUS_BAD(4);
+        STATUS_BAD(4),
+        /** 分区抬头：大号加粗 + 浅黄底，横跨整行。 */
+        TITLE(5),
+        /** 补交状态：琥珀色加粗居中。 */
+        STATUS_LATE(6),
+        STATUS_LEAVE(7);
 
         final int index;
 
@@ -62,6 +67,8 @@ public final class XlsxWriter {
         private final String name;
         private final List<List<Cell>> rows = new ArrayList<>();
         private final List<Integer> columnWidths = new ArrayList<>();
+        /** 合并区：{行下标, 起始列, 结束列}。 */
+        private final List<int[]> merges = new ArrayList<>();
         private boolean freezeHeader;
         private boolean autoFilter;
 
@@ -80,6 +87,21 @@ public final class XlsxWriter {
 
         public Sheet row(List<Cell> cells) {
             rows.add(new ArrayList<>(cells));
+            return this;
+        }
+
+        /**
+         * 写一行独占抬头并横向合并到整张表的宽度。
+         *
+         * :param text: 抬头文字
+         * :param span: 合并的列数，不足 2 时不合并
+         */
+        public Sheet title(String text, int span) {
+            rows.add(new ArrayList<>(java.util.Collections.singletonList(
+                    new Cell(text, Style.TITLE))));
+            if (span > 1) {
+                merges.add(new int[]{rows.size() - 1, 0, span - 1});
+            }
             return this;
         }
 
@@ -116,6 +138,9 @@ public final class XlsxWriter {
             int count = 0;
             for (List<Cell> row : rows) {
                 count = Math.max(count, row.size());
+            }
+            for (int[] merge : merges) {
+                count = Math.max(count, merge[2] + 1);
             }
             return count;
         }
@@ -243,7 +268,9 @@ public final class XlsxWriter {
             List<Cell> row = sheet.rows.get(r);
             boolean headerRow = r == 0 && isHeaderRow(row);
             sb.append("<row r=\"").append(r + 1).append('"');
-            if (headerRow) {
+            if (hasStyle(row, Style.TITLE)) {
+                sb.append(" ht=\"26\" customHeight=\"1\"");
+            } else if (headerRow) {
                 sb.append(" ht=\"22\" customHeight=\"1\"");
             }
             sb.append('>');
@@ -263,6 +290,16 @@ public final class XlsxWriter {
         }
         sb.append("</sheetData>");
 
+        if (!sheet.merges.isEmpty()) {
+            sb.append("<mergeCells count=\"").append(sheet.merges.size()).append("\">");
+            for (int[] merge : sheet.merges) {
+                sb.append("<mergeCell ref=\"").append(columnLetter(merge[1]))
+                        .append(merge[0] + 1).append(':').append(columnLetter(merge[2]))
+                        .append(merge[0] + 1).append("\"/>");
+            }
+            sb.append("</mergeCells>");
+        }
+
         if (sheet.autoFilter && rowCount > 1) {
             sb.append("<autoFilter ref=\"A1:").append(columnLetter(columnCount - 1))
                     .append(rowCount).append("\"/>");
@@ -272,8 +309,12 @@ public final class XlsxWriter {
     }
 
     private static boolean isHeaderRow(List<Cell> row) {
+        return hasStyle(row, Style.HEADER);
+    }
+
+    private static boolean hasStyle(List<Cell> row, Style style) {
         for (Cell cell : row) {
-            if (cell.style == Style.HEADER) {
+            if (cell.style == style) {
                 return true;
             }
         }
@@ -331,28 +372,35 @@ public final class XlsxWriter {
     private static final String STYLES =
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                     + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
-                    + "<fonts count=\"4\">"
+                    + "<fonts count=\"7\">"
                     + "<font><sz val=\"11\"/><name val=\"等线\"/></font>"
                     + "<font><b/><sz val=\"11\"/><name val=\"等线\"/></font>"
                     + "<font><b/><sz val=\"12\"/><color rgb=\"FF1B7F3B\"/><name val=\"等线\"/></font>"
                     + "<font><b/><sz val=\"12\"/><color rgb=\"FFC62828\"/><name val=\"等线\"/></font>"
+                    + "<font><b/><sz val=\"14\"/><color rgb=\"FF1F3A5F\"/><name val=\"等线\"/></font>"
+                    + "<font><b/><sz val=\"12\"/><color rgb=\"FFB26A00\"/><name val=\"等线\"/></font>"
+                    + "<font><b/><sz val=\"12\"/><color rgb=\"FF1F6FEB\"/><name val=\"等线\"/></font>"
                     + "</fonts>"
-                    + "<fills count=\"3\">"
+                    + "<fills count=\"4\">"
                     + "<fill><patternFill patternType=\"none\"/></fill>"
                     + "<fill><patternFill patternType=\"gray125\"/></fill>"
                     + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFEAF2FF\"/><bgColor indexed=\"64\"/></patternFill></fill>"
+                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFF6E0\"/><bgColor indexed=\"64\"/></patternFill></fill>"
                     + "</fills>"
                     + "<borders count=\"2\">"
                     + "<border><left/><right/><top/><bottom/><diagonal/></border>"
                     + "<border><left/><right/><top/><bottom style=\"thin\"><color rgb=\"FFBFD4F5\"/></bottom><diagonal/></border>"
                     + "</borders>"
                     + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
-                    + "<cellXfs count=\"5\">"
+                    + "<cellXfs count=\"8\">"
                     + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
                     + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
                     + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\"/></xf>"
                     + "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>"
                     + "<xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>"
+                    + "<xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\"/></xf>"
+                    + "<xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>"
+                    + "<xf numFmtId=\"0\" fontId=\"6\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>"
                     + "</cellXfs>"
                     + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
                     + "</styleSheet>";

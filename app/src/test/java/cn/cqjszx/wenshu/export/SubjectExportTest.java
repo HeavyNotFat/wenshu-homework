@@ -103,7 +103,7 @@ public class SubjectExportTest {
     @Test
     public void fileNameIsSafeAndIdentifiesClass() {
         String name = SubjectExport.defaultFileName("初二(12)班", "数学", 0L, 0L);
-        assertTrue(name.startsWith("文枢-初二(12)班-数学-"));
+        assertTrue(name.startsWith("作业统计-初二(12)班-数学-"));
         assertTrue(name.contains("全部"));
         assertFalse(name.contains("/") || name.contains(":"));
     }

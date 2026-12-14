@@ -239,7 +239,7 @@ public class ImportActivity extends BaseActivity {
     private void finishImport(StudentImporter.Outcome outcome) {
         BusyDialog.dismiss(busyDialog);
         toast(getString(R.string.import_result, outcome.result.inserted,
-                outcome.result.skipped));
+                outcome.result.updated, outcome.result.removed, outcome.result.skipped));
         setResult(RESULT_OK);
         finish();
     }

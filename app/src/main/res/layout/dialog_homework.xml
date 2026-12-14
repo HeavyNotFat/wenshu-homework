@@ -12,19 +12,37 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:hint="@string/homework_name_hint">
+        android:hint="@string/homework_name_hint"
+        app:endIconDrawable="@drawable/ic_arrow_drop_down"
+        app:endIconMode="custom">
 
-        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+        <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/titleInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:completionThreshold="1"
-            android:drawableEnd="@drawable/ic_arrow_drop_down"
             android:imeOptions="actionNext"
             android:inputType="text"
             android:maxLines="1"
             android:minHeight="56dp" />
     </com.google.android.material.textfield.TextInputLayout>
+
+    <ScrollView
+        android:id="@+id/titleDropdown"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_dropdown"
+        android:clipToOutline="true"
+        android:elevation="6dp"
+        android:scrollbars="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/titleOptions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/subjectLayout"
@@ -32,19 +50,40 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:hint="@string/homework_subject_hint">
+        android:hint="@string/homework_subject_hint"
+        app:endIconDrawable="@drawable/ic_arrow_drop_down"
+        app:endIconMode="custom">
 
-        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+        <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/subjectInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:completionThreshold="1"
-            android:drawableEnd="@drawable/ic_arrow_drop_down"
-            android:imeOptions="actionDone"
-            android:inputType="text"
+            android:clickable="true"
+            android:cursorVisible="false"
+            android:focusable="false"
+            android:focusableInTouchMode="false"
+            android:inputType="none"
             android:maxLines="1"
             android:minHeight="56dp" />
     </com.google.android.material.textfield.TextInputLayout>
+
+    <ScrollView
+        android:id="@+id/subjectDropdown"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_dropdown"
+        android:clipToOutline="true"
+        android:elevation="6dp"
+        android:scrollbars="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/subjectOptions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
 
     <TextView
         android:id="@+id/pageInfo"

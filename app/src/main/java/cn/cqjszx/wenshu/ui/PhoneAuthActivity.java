@@ -174,6 +174,20 @@ public class PhoneAuthActivity extends BaseActivity {
         finish();
     }
 
+    /**
+     * 关掉登录页也算一次明确选择。
+     *
+     * <p>无论点「暂不登录」、点左上角叉还是按返回键，都记住这次不想登录，
+     * 下次直接进首页；之后想登录走设置里的「登录 / 切换账号」。
+     */
+    @Override
+    public void finish() {
+        if (!authManager.isLoggedIn()) {
+            WenShuApp.get().prefs().setAuthSkipped(true);
+        }
+        super.finish();
+    }
+
     private void startCountdown(int seconds) {
         countdownSeconds = seconds;
         handler.removeCallbacksAndMessages(null);

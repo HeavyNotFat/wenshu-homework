@@ -6,7 +6,7 @@ Android 客户端、`tools/wenshu_cloud.py` 和 `tools/mock_server.py` 共用这
 
 - 生产环境使用 HTTPS。本地 Mock 服务可通过 HTTP 联调。
 - 请求和响应使用 `application/json; charset=utf-8`。
-- 除健康检查和认证接口外，其他接口都需要 `Authorization: Bearer <token>`。
+- 除健康检查、认证接口和 `/api/v1/app/latest` 外，其他接口都需要 `Authorization: Bearer <token>`。
 - 客户端生成并持久化 `X-Device-Id`，后续请求复用该标识。
 - Android 请求带 `X-Client-Version: wenshu-android/1.0`。
 
@@ -54,7 +54,7 @@ Authorization: Bearer <token>
     ],
     "homeworks": [
       { "clientId": "device:2", "remoteId": "可选", "classRemoteId": "班级远程 ID",
-        "title": "数学练习册 P32", "subject": "数学", "dueAt": 0,
+        "title": "数学大本", "subject": "数学", "dueAt": 0,
         "deleted": false, "updatedAt": 1765470000000 }
     ],
     "submissions": [
@@ -70,6 +70,9 @@ Authorization: Bearer <token>
 - 客户端先推班级，再推学生/作业，最后推收缴记录；父级没有 `remoteId` 时本轮跳过，下一轮重试。
 - `clientId` 是客户端记录的本地标识。服务端在响应 `ids` 中返回对应的 `remoteId`，客户端据此回填本地记录。
 - 删除用 `deleted: true` 表示，客户端和服务端都保留软删除记录。
+- `homeworks.title` 存「作业项」名称（如「数学大本」），同一班级里 title 相同的多条作业是
+  同一作业项的不同布置日；服务端按 `remoteId` 区分，不要求 title 唯一。
+  当天的内容备注（如 P110）与补交标记只存在本机，不上行。
 
 成功响应：
 
@@ -108,7 +111,7 @@ Authorization: Bearer <token>
       "name": "张三", "seatNo": 1, "deleted": false, "updatedAt": 1765470000000 }
   ],
   "homeworks": [
-    { "remoteId": "h-1", "classRemoteId": "c-9f1", "title": "数学练习册 P32",
+    { "remoteId": "h-1", "classRemoteId": "c-9f1", "title": "数学大本",
       "subject": "数学", "dueAt": 0, "deleted": false, "updatedAt": 1765470000000 }
   ],
   "submissions": [
@@ -170,7 +173,7 @@ Authorization: Bearer <token>
 {
   "deviceId": "设备 UUID",
   "export": {
-    "displayName": "文枢-12班-数学练习册-收缴统计.xlsx",
+    "displayName": "作业统计-12班-26-12-13.xlsx",
     "sizeBytes": 20480,
     "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "category": "excel",
@@ -319,3 +322,23 @@ POST /api/v1/auth/sms/verify-sdk
 ```
 
 服务端调用阿里云 `VerifySmsCode` 校验后，返回与 5.2 相同的登录响应。
+
+## 6. 应用更新
+
+```http
+GET /api/v1/app/latest
+```
+
+```json
+{
+  "versionCode": 16,
+  "versionName": "2.4",
+  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.4.apk",
+  "notes": "名单页取消平铺状态按钮，改为点击状态图标设置补交、未交、请假。",
+  "size": 78889211
+}
+```
+
+客户端用设置里的云端基地址拼出这个地址，直接向 `https://wenshu.cqjszx.cn` 查询；
+`versionCode` 大于当前安装包时下载 APK 并调起安装。服务端读取 `api/update.json`，
+APK 放在站点 `download/` 目录下。

@@ -25,8 +25,8 @@ import cn.cqjszx.wenshu.util.Callback;
  * 离线优先的同步引擎：先拉取远端增量合并到本地，再按「班级 → 学生 → 作业 → 收缴记录」
  * 的依赖顺序把发件箱推上去。
  *
- * <p>合并策略按业务主键匹配：班级按名称、学生按 (班级, 学号)、作业按 (班级, 标题)，
- * 因此首次同步不会把同一批数据重复插入。
+ * <p>合并策略按业务主键匹配：班级按名称、学生按 (班级, 学号)、作业按 remoteId。
+ * 作业不再按标题猜合并——同名的行是同一个作业项的不同日子，标题本来就会重复。
  */
 public class SyncEngine {
 
@@ -567,9 +567,6 @@ public class SyncEngine {
             }
             Homework existing = db.homeworkDao().byRemoteId(remoteId);
             if (existing == null) {
-                existing = db.homeworkDao().findUnsyncedByTitle(schoolClass.id, title);
-            }
-            if (existing == null) {
                 Homework created = Homework.create(schoolClass.id, title,
                         json.optString("subject", null), json.optLong("dueAt", 0L),
                         System.currentTimeMillis());
@@ -613,6 +610,7 @@ public class SyncEngine {
             Submission submission = Submission.create(homework.id, student.id,
                     json.optString("qrPayload", null), json.optString("deviceName", ""),
                     json.optLong("scannedAt", System.currentTimeMillis()));
+            // 补交标记不上行，跨设备拉回来按「按时交」显示
             submission.synced = true;
             db.submissionDao().insert(submission);
             count++;

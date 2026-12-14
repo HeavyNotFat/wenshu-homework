@@ -4,10 +4,10 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.PopupMenu;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +20,7 @@ import cn.cqjszx.wenshu.data.repo.AppRepository;
 import cn.cqjszx.wenshu.databinding.ActivityMainBinding;
 import cn.cqjszx.wenshu.net.SyncEngine;
 import cn.cqjszx.wenshu.ui.adapter.ClassAdapter;
+import cn.cqjszx.wenshu.ui.widget.DropdownMenu;
 import cn.cqjszx.wenshu.util.AppExecutors;
 
 public class MainActivity extends BaseActivity implements ClassAdapter.Listener {
@@ -50,15 +51,22 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
         adapter = new ClassAdapter(this);
         binding.classList.setLayoutManager(new LinearLayoutManager(this));
         binding.classList.setAdapter(adapter);
+        binding.classList.setHasFixedSize(true);
+        binding.classList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                binding.bottomHero.onListScrolled(dx, dy);
+            }
+        });
 
         binding.addClassFab.setOnClickListener(v -> createClass());
-        binding.emptyImportButton.setOnClickListener(v -> startImport());
+        binding.emptyImportButton.setOnClickListener(v -> startImport(v));
         binding.navClasses.setOnClickListener(v -> {
             binding.classList.smoothScrollToPosition(0);
             refresh();
         });
-        binding.heroImport.setOnClickListener(v -> startImport());
-        binding.heroImportButton.setOnClickListener(v -> startImport());
+        binding.heroImport.setOnClickListener(v -> startImport(v));
+        binding.heroImportButton.setOnClickListener(v -> startImport(v));
         binding.navCloud.setOnClickListener(v -> openCloudFiles());
 
         if (!WenShuApp.get().authManager().isLoggedIn()
@@ -70,8 +78,15 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
     @Override
     protected void onResume() {
         super.onResume();
+        binding.bottomHero.setMotionPaused(false);
         refresh();
         cn.cqjszx.wenshu.util.AutoSync.request();
+    }
+
+    @Override
+    protected void onPause() {
+        binding.bottomHero.setMotionPaused(true);
+        super.onPause();
     }
 
     private void refresh() {
@@ -166,7 +181,7 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
             return true;
         }
         if (id == R.id.action_import) {
-            startImport();
+            startImport(binding.toolbar);
             return true;
         }
         if (id == R.id.action_subject_export) {
@@ -208,11 +223,11 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
 
     @Override
     public void onMore(ClassSummary item, View anchor) {
-        PopupMenu popup = new PopupMenu(this, anchor);
-        popup.getMenu().add(0, 1, 0, R.string.action_edit);
-        popup.getMenu().add(0, 2, 1, R.string.action_delete);
-        popup.setOnMenuItemClickListener(menuItem -> {
-            if (menuItem.getItemId() == 1) {
+        java.util.List<DropdownMenu.Item> options = new java.util.ArrayList<>();
+        options.add(new DropdownMenu.Item(getString(R.string.action_edit)));
+        options.add(new DropdownMenu.Item(getString(R.string.action_delete), R.color.error));
+        DropdownMenu.show(anchor, null, options, index -> {
+            if (index == 0) {
                 repository.loadClass(item.id,
                         new cn.cqjszx.wenshu.util.Callback<cn.cqjszx.wenshu.data.entity.SchoolClass>() {
                             @Override
@@ -241,9 +256,9 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
                                 Dialogs.showError(MainActivity.this, error);
                             }
                         });
-                return true;
+                return;
             }
-            if (menuItem.getItemId() == 2) {
+            if (index == 1) {
                 Dialogs.confirm(this, getString(R.string.action_delete),
                         getString(R.string.class_delete_confirm, item.name), () ->
                                 repository.deleteClass(item.id,
@@ -259,16 +274,13 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
                                                 Dialogs.showError(MainActivity.this, error);
                                             }
                                         }));
-                return true;
             }
-            return false;
         });
-        popup.show();
     }
 
     // ------------------------------------------------------------------ 导入
 
-    private void startImport() {
+    private void startImport(View anchor) {
         if (lastClasses.isEmpty()) {
             repository.listClassSummaries(
                     new cn.cqjszx.wenshu.util.Callback<List<ClassSummary>>() {
@@ -279,7 +291,7 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
                                 createClass();
                             } else {
                                 lastClasses = value;
-                                chooseClassAndImport();
+                                chooseClassAndImport(anchor);
                             }
                         }
 
@@ -290,27 +302,23 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
                     });
             return;
         }
-        chooseClassAndImport();
+        chooseClassAndImport(anchor);
     }
 
-    private void chooseClassAndImport() {
+    private void chooseClassAndImport(View anchor) {
         if (lastClasses.size() == 1) {
             ClassSummary only = lastClasses.get(0);
             openImport(only.id, only.name);
             return;
         }
-        String[] names = new String[lastClasses.size()];
-        for (int i = 0; i < lastClasses.size(); i++) {
-            names[i] = lastClasses.get(i).name;
+        java.util.List<DropdownMenu.Item> options = new java.util.ArrayList<>();
+        for (ClassSummary summary : lastClasses) {
+            options.add(new DropdownMenu.Item(summary.name));
         }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.import_choose_class)
-                .setItems(names, (dialog, which) -> {
-                    ClassSummary selected = lastClasses.get(which);
-                    openImport(selected.id, selected.name);
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        DropdownMenu.show(anchor, getString(R.string.import_choose_class), options, index -> {
+            ClassSummary selected = lastClasses.get(index);
+            openImport(selected.id, selected.name);
+        });
     }
 
     private void openImport(long classId, String className) {

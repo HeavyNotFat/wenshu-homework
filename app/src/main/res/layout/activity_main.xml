@@ -157,7 +157,7 @@
         app:icon="@drawable/ic_add"
         app:iconTint="@color/on_primary" />
 
-    <cn.cqjszx.wenshu.ui.widget.GlassCardView
+    <cn.cqjszx.wenshu.ui.widget.LiquidGlassHeroView
         android:id="@+id/bottomHero"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -166,8 +166,7 @@
         android:layout_marginBottom="14dp"
         android:orientation="horizontal"
         android:paddingHorizontal="8dp"
-        android:paddingVertical="8dp"
-        app:glassStrong="true">
+        android:paddingVertical="8dp">
 
         <LinearLayout
             android:id="@+id/navClasses"
@@ -261,5 +260,5 @@
                 android:text="@string/nav_cloud"
                 android:textAppearance="@style/TextAppearance.WenShu.Caption" />
         </LinearLayout>
-    </cn.cqjszx.wenshu.ui.widget.GlassCardView>
+    </cn.cqjszx.wenshu.ui.widget.LiquidGlassHeroView>
 </FrameLayout>

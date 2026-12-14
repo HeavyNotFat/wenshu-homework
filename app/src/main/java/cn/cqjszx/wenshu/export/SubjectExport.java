@@ -108,7 +108,7 @@ public final class SubjectExport {
     public static String defaultFileName(String className, String subject, long start, long end) {
         String prefix = className == null || className.trim().isEmpty()
                 ? "" : className.trim() + "-";
-        String name = "文枢-" + prefix
+        String name = "作业统计-" + prefix
                 + (subject == null || subject.isEmpty() ? "全部学科" : subject)
                 + "-科目统计-" + ReportFormatter.formatDate(start) + "_"
                 + ReportFormatter.formatDate(end);

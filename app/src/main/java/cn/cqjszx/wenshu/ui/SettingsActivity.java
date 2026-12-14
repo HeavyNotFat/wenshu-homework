@@ -3,16 +3,21 @@ package cn.cqjszx.wenshu.ui;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.text.format.Formatter;
 
 import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.chip.Chip;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.io.File;
 
 import cn.cqjszx.wenshu.R;
 import cn.cqjszx.wenshu.WenShuApp;
 import cn.cqjszx.wenshu.auth.PhoneNumberUtils;
 import cn.cqjszx.wenshu.data.prefs.AppPrefs;
 import cn.cqjszx.wenshu.databinding.ActivitySettingsBinding;
+import cn.cqjszx.wenshu.net.AppUpdater;
 import cn.cqjszx.wenshu.net.SyncEngine;
 import cn.cqjszx.wenshu.print.SheetLayout;
 import cn.cqjszx.wenshu.util.Callback;
@@ -25,6 +30,7 @@ public class SettingsActivity extends BaseActivity {
     private AppPrefs prefs;
     private SyncEngine syncEngine;
     private AlertDialog busyDialog;
+    private File pendingUpdate;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -89,6 +95,7 @@ public class SettingsActivity extends BaseActivity {
         binding.syncNowButton.setOnClickListener(v -> syncNow());
         binding.serverDocsButton.setOnClickListener(v ->
                 startActivity(new Intent(this, ServerDocsActivity.class)));
+        binding.checkUpdateButton.setOnClickListener(v -> checkUpdate());
         binding.aboutVersion.setText(getString(R.string.settings_version, versionName()));
 
         setupQrLayoutChips();
@@ -99,6 +106,11 @@ public class SettingsActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         refreshStatus();
+        if (pendingUpdate != null && AppUpdater.canInstall(this)) {
+            File file = pendingUpdate;
+            pendingUpdate = null;
+            AppUpdater.install(this, file);
+        }
     }
 
     @Override
@@ -141,6 +153,7 @@ public class SettingsActivity extends BaseActivity {
             @Override
             public void onSuccess(SyncEngine.SyncResult value) {
                 BusyDialog.dismiss(busyDialog);
+                busyDialog = null;
                 toast(getString(R.string.sync_success, value.uploaded, value.downloaded));
                 WenShuApp.get().retryPendingUploads();
                 refreshStatus();
@@ -149,8 +162,89 @@ public class SettingsActivity extends BaseActivity {
             @Override
             public void onError(Throwable error) {
                 BusyDialog.dismiss(busyDialog);
+                busyDialog = null;
                 toast(getString(R.string.sync_failed, message(error)));
                 refreshStatus();
+            }
+        });
+    }
+
+    private void checkUpdate() {
+        saveFields();
+        if (busyDialog != null) {
+            return;
+        }
+        busyDialog = BusyDialog.show(this, getString(R.string.settings_checking_update));
+        AppUpdater.check(this, prefs, new Callback<AppUpdater.Update>() {
+            @Override
+            public void onSuccess(AppUpdater.Update value) {
+                BusyDialog.dismiss(busyDialog);
+                busyDialog = null;
+                if (isFinishing()) {
+                    return;
+                }
+                if (value == null) {
+                    toast(getString(R.string.settings_update_latest));
+                    return;
+                }
+                showUpdate(value);
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                BusyDialog.dismiss(busyDialog);
+                busyDialog = null;
+                if (!isFinishing()) {
+                    toast(getString(R.string.settings_update_failed, message(error)));
+                }
+            }
+        });
+    }
+
+    private void showUpdate(AppUpdater.Update update) {
+        String notes = update.notes == null || update.notes.trim().isEmpty()
+                ? getString(R.string.settings_update_notes_empty) : update.notes.trim();
+        if (update.size > 0) {
+            notes = notes + "\n\n" + getString(R.string.settings_update_size,
+                    Formatter.formatShortFileSize(this, update.size));
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.settings_update_found, update.versionName))
+                .setMessage(notes)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.settings_update_now,
+                        (dialog, which) -> downloadUpdate(update))
+                .show();
+    }
+
+    private void downloadUpdate(AppUpdater.Update update) {
+        if (busyDialog != null) {
+            return;
+        }
+        busyDialog = BusyDialog.show(this, getString(R.string.settings_update_downloading));
+        AppUpdater.download(this, update, new Callback<File>() {
+            @Override
+            public void onSuccess(File value) {
+                BusyDialog.dismiss(busyDialog);
+                busyDialog = null;
+                if (isFinishing()) {
+                    return;
+                }
+                pendingUpdate = value;
+                if (AppUpdater.install(SettingsActivity.this, value)) {
+                    pendingUpdate = null;
+                } else {
+                    toast(getString(R.string.settings_update_install_hint));
+                }
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                BusyDialog.dismiss(busyDialog);
+                busyDialog = null;
+                if (!isFinishing()) {
+                    toast(getString(R.string.settings_update_failed, message(error)));
+                }
             }
         });
     }

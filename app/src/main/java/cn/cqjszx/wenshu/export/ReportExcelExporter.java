@@ -20,6 +20,7 @@ public final class ReportExcelExporter {
     /** 状态列使用字符而不是图片，Excel/WPS 里可筛选、可复制。 */
     public static final String STATUS_DONE = "✓";
     public static final String STATUS_MISSING = "✗";
+    public static final String STATUS_LEAVE = "假";
 
     public static final class Data {
         public String className;
@@ -27,16 +28,19 @@ public final class ReportExcelExporter {
         public String subject;
         public final List<Student> submitted = new ArrayList<>();
         public final List<Student> unsubmitted = new ArrayList<>();
+        public final List<Student> leave = new ArrayList<>();
         public long exportedAt;
     }
 
     private static final class RosterRow {
         final Student student;
         final boolean submitted;
+        final boolean leave;
 
-        RosterRow(Student student, boolean submitted) {
+        RosterRow(Student student, boolean submitted, boolean leave) {
             this.student = student;
             this.submitted = submitted;
+            this.leave = leave;
         }
     }
 
@@ -48,6 +52,9 @@ public final class ReportExcelExporter {
         sheets.add(rosterSheet(data));
         sheets.add(nameSheet("未交名单", sortByStudentNo(data.unsubmitted)));
         sheets.add(nameSheet("已交名单", sortByStudentNo(data.submitted)));
+        if (!data.leave.isEmpty()) {
+            sheets.add(nameSheet("请假名单", sortByStudentNo(data.leave)));
+        }
 
         ByteArrayOutputStream out = new ByteArrayOutputStream(8192);
         XlsxWriter.write(out, sheets);
@@ -55,24 +62,30 @@ public final class ReportExcelExporter {
     }
 
     public static String defaultFileName(String className, String homeworkTitle) {
-        String name = "文枢-" + (isBlank(className) ? "班级" : className) + "-"
+        String name = "作业统计-" + (isBlank(className) ? "班级" : className) + "-"
                 + (isBlank(homeworkTitle) ? "作业" : homeworkTitle) + "-收缴统计";
         return name.replaceAll("[\\\\/:*?\"<>|]", "_");
     }
 
-    /** 全部名单：按学号排序，状态列用 ✓ / ✗ 标记，绿/红区分。 */
     private static XlsxWriter.Sheet rosterSheet(Data data) {
         Set<Long> submittedIds = new HashSet<>();
         for (Student student : data.submitted) {
             submittedIds.add(student.id);
         }
+        Set<Long> leaveIds = new HashSet<>();
+        for (Student student : data.leave) {
+            leaveIds.add(student.id);
+        }
         List<RosterRow> rows = new ArrayList<>();
         for (Student student : data.submitted) {
-            rows.add(new RosterRow(student, true));
+            rows.add(new RosterRow(student, true, false));
+        }
+        for (Student student : data.leave) {
+            rows.add(new RosterRow(student, false, true));
         }
         for (Student student : data.unsubmitted) {
-            // 用集合再判一次，避免调用方把同一学生放进两个列表
-            rows.add(new RosterRow(student, submittedIds.contains(student.id)));
+            rows.add(new RosterRow(student, submittedIds.contains(student.id),
+                    leaveIds.contains(student.id)));
         }
         rows.sort(Comparator.comparingDouble(
                         (RosterRow row) -> studentNoValue(row.student))
@@ -84,12 +97,18 @@ public final class ReportExcelExporter {
                 XlsxWriter.Cell.header("姓名"), XlsxWriter.Cell.header("状态"));
         for (int i = 0; i < rows.size(); i++) {
             RosterRow row = rows.get(i);
+            XlsxWriter.Cell statusCell;
+            if (row.submitted) {
+                statusCell = new XlsxWriter.Cell(STATUS_DONE, XlsxWriter.Style.STATUS_OK);
+            } else if (row.leave) {
+                statusCell = new XlsxWriter.Cell(STATUS_LEAVE, XlsxWriter.Style.STATUS_LEAVE);
+            } else {
+                statusCell = new XlsxWriter.Cell(STATUS_MISSING, XlsxWriter.Style.STATUS_BAD);
+            }
             sheet.row(XlsxWriter.Cell.of(String.valueOf(i + 1)),
                     XlsxWriter.Cell.of(value(row.student.studentNo)),
                     XlsxWriter.Cell.of(value(row.student.name)),
-                    new XlsxWriter.Cell(row.submitted ? STATUS_DONE : STATUS_MISSING,
-                            row.submitted ? XlsxWriter.Style.STATUS_OK
-                                    : XlsxWriter.Style.STATUS_BAD));
+                    statusCell);
         }
         if (!rows.isEmpty()) {
             sheet.freezeHeader().autoFilter();

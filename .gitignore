@@ -21,6 +21,7 @@ release.jks
 
 # 服务端与 SDK 的本机配置
 server/php/config.php
+server/php/update.json
 app/src/main/res/values/pnvs_config.xml
 
 # 生成的安装包 / 归档 / 映射

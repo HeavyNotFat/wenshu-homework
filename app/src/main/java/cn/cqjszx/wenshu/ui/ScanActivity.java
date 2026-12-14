@@ -87,6 +87,7 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
     private String homeworkTitle;
     private int submittedCount;
     private int totalStudents;
+    private long homeworkCreatedAt;
 
     private final ActivityResultLauncher<String> permissionLauncher = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(),
@@ -135,6 +136,7 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         binding.closeButton.setOnClickListener(v -> finish());
         binding.finishButton.setOnClickListener(v -> showSummaryAndFinish());
         binding.torchButton.setOnClickListener(v -> toggleTorch());
+        binding.manualButton.setOnClickListener(v -> openManualEntry());
         binding.previewView.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 focusAt(event.getX(), event.getY());
@@ -304,6 +306,7 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
                 }
                 submittedCount = value.submittedCount;
                 totalStudents = value.totalStudents;
+                homeworkCreatedAt = value.createdAt;
                 binding.scanCount.setText(getString(R.string.scan_count, submittedCount,
                         totalStudents));
                 binding.scanSummary.setText(getString(R.string.scan_summary, submittedCount,
@@ -321,6 +324,15 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
     }
 
     // ------------------------------------------------------------------ 相机控制
+
+    /** 二维码丢了就走手动录入：扫码页保持在前台，回来时计数会自动刷新。 */
+    private void openManualEntry() {
+        if (homeworkId <= 0) {
+            return;
+        }
+        startActivity(ManualEntryActivity.intent(this, homeworkId, classId,
+                homeworkCreatedAt, homeworkTitle));
+    }
 
     private void toggleTorch() {
         if (camera == null) {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">文枢</string>
-    <string name="app_tagline">作业收缴统计</string>
+    <string name="app_name">作业统计</string>
+    <string name="app_tagline">作业收缴与统计</string>
 
     <string name="nav_back">返回</string>
     <string name="action_add">新增</string>
@@ -34,12 +34,12 @@
 
     <string name="class_detail_title">班级</string>
     <string name="class_detail_students">学生</string>
-    <string name="class_detail_homeworks">作业</string>
-    <string name="class_detail_no_homework">还没有作业</string>
-    <string name="class_detail_no_homework_desc">新建一次作业后即可开始扫码收缴。</string>
-    <string name="class_detail_new_homework">新建作业</string>
+    <string name="class_detail_homeworks">作业项</string>
+    <string name="class_detail_no_homework">还没有作业项</string>
+    <string name="class_detail_no_homework_desc">建一个作业项（如「数学大本」），之后每天按日期加一列。</string>
+    <string name="class_detail_new_homework">新建作业项</string>
     <string name="class_detail_student_count">%d 名学生</string>
-    <string name="class_detail_stats">%1$d 人 · %2$d 次作业</string>
+    <string name="class_detail_stats">%1$d 人 · %2$d 个作业项</string>
     <string name="class_detail_qr_sheet">二维码打印</string>
     <string name="class_detail_manage_students">学生名单</string>
 
@@ -109,11 +109,16 @@
     <string name="report_export_done">已导出：%s</string>
     <string name="report_tab_unsubmitted">未交</string>
     <string name="report_tab_submitted">已交</string>
+    <string name="report_tab_leave">请假</string>
     <string name="report_summary_short">已交 %1$d · 未交 %2$d</string>
+    <string name="report_summary_full">已交 %1$d · 未交 %2$d · 请假 %3$d</string>
+    <string name="report_empty_submitted">还没有已交记录</string>
+    <string name="report_empty_leave">还没有请假记录</string>
+    <string name="report_status_action">设置 %s 的状态</string>
 
     <string name="export_title">导出完成</string>
     <string name="export_size">%s</string>
-    <string name="export_location">下载/文枢</string>
+    <string name="export_location">下载/作业统计</string>
     <string name="export_share">分享文件</string>
     <string name="export_sync">同步到云端</string>
     <string name="export_syncing">正在上传…</string>
@@ -137,7 +142,7 @@
     <string name="qr_export_done">已保存到：%s</string>
     <string name="qr_export_failed">导出失败：%s</string>
     <string name="qr_no_students">该班级暂无学生</string>
-    <string name="qr_print_job">文枢二维码 - %s</string>
+    <string name="qr_print_job">作业统计二维码 - %s</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_server">服务器</string>
@@ -158,7 +163,6 @@
     <string name="settings_secret_desc">同一学校/班级的生成端与扫描端必须使用相同密钥；修改后旧二维码将失效。</string>
     <string name="settings_device">设备名</string>
     <string name="settings_device_hint">如：12班讲台平板</string>
-    <string name="settings_about">关于</string>
     <string name="settings_display">显示</string>
     <string name="settings_reduce_transparency">减少透明效果</string>
     <string name="settings_theme">主题</string>
@@ -213,7 +217,7 @@
     <string name="import_title">导入学生名单</string>
     <string name="import_pick_file">选择 .xlsx 文件</string>
     <string name="import_parsing">正在解析…</string>
-    <string name="import_result">已导入 %1$d 名学生（跳过重复 %2$d 条）</string>
+    <string name="import_result">已导入 %1$d 名，更新 %2$d 名，移除 %3$d 名（跳过 %4$d 条）</string>
     <string name="import_failed">解析失败：%s</string>
     <string name="import_no_data">未在表格中找到“学号”“姓名”列</string>
     <string name="import_choose_class">导入到班级</string>
@@ -226,9 +230,9 @@
     <string name="class_name_required">班级名称不能为空</string>
     <string name="class_delete_confirm">删除班级“%s”及其学生与作业记录？</string>
 
-    <string name="homework_new_title">新建作业</string>
-    <string name="homework_name_hint">作业名称</string>
-    <string name="homework_name_required">作业名称不能为空</string>
+    <string name="homework_new_title">新建作业项</string>
+    <string name="homework_name_hint">作业项名称，如：数学大本</string>
+    <string name="homework_name_required">作业项名称不能为空</string>
     <string name="homework_subject_hint">学科（可选）</string>
     <string name="homework_subject_required">请选择学科</string>
     <string name="homework_pages_detected">页数 %1$d</string>
@@ -272,7 +276,7 @@
     <string name="cloud_retry">重试</string>
     <string name="cloud_login_action">去登录</string>
     <string name="cloud_badge_desc">云空间有 %1$d 个文件</string>
-    <string name="cloud_saved">已保存到「下载/文枢」：%1$s</string>
+    <string name="cloud_saved">已保存到「下载/作业统计」：%1$s</string>
     <string name="cloud_empty">还没有云端文件</string>
     <string name="cloud_empty_hint">手机端与电脑端导出的报表都会出现在这里</string>
     <string name="cloud_login_required">登录后可查看云存储空间</string>
@@ -280,4 +284,85 @@
     <string name="cloud_auto_upload">导出后自动上传云存储</string>
     <string name="cloud_auto_upload_hint">关闭后仍可在导出完成页手动上传</string>
     <string name="cloud_uploading_silent">正在上传到云存储…</string>
+
+    <string name="homework_scan_short">扫码</string>
+    <string name="homework_stats_short">统计</string>
+    <string name="homework_new_item">新建作业项</string>
+
+    <string name="homework_item_name_hint">作业项名称，如：数学大本</string>
+    <string name="homework_item_name_required">作业项名称不能为空</string>
+    <string name="homework_item_exists">已经有一个叫「%s」的作业项</string>
+    <string name="homework_days_count">%d 次布置</string>
+    <string name="homework_latest_day">最近 %s</string>
+    <string name="homework_note_prefix">内容：%s</string>
+    <string name="homework_late_count">补交 %d</string>
+    <string name="homework_note_hint">本次内容（可选），如 P110</string>
+
+    <string name="homework_stats_title">作业统计</string>
+    <string name="homework_stats_empty">还没有布置，先加一天吧</string>
+    <string name="homework_stats_summary">%1$d 名学生 · %2$d 次布置 · 最近已交 %3$d/%4$d</string>
+    <string name="homework_add_day">加一天</string>
+    <string name="homework_add_day_action">加作业</string>
+    <string name="homework_add_day_done">已新增一列</string>
+    <string name="homework_rename_item">重命名作业项</string>
+    <string name="homework_delete_day">删除这一列</string>
+    <string name="homework_delete_day_confirm">删除 %s 这一列及当天的收缴记录？</string>
+    <string name="homework_delete_item_confirm">删除「%1$s」的全部 %2$d 次布置及收缴记录？</string>
+    <string name="homework_export_item">导出作业统计</string>
+    <string name="class_detail_export_stats">导出作业统计</string>
+    <string name="homework_preview_title">最近预览</string>
+    <string name="homework_all_title">全部记录</string>
+    <string name="homework_view_all">查看全部</string>
+    <string name="homework_view_recent">返回预览</string>
+    <string name="homework_preview_summary">最近 %1$d 次 · 已交 %2$d/%3$d · 补交 %4$d · 请假 %5$d</string>
+    <string name="homework_preview_hint">点击卡片打开名单，操作按钮在卡片上</string>
+    <string name="homework_preview_session">第 %d 次布置</string>
+    <string name="homework_preview_action_note">备注</string>
+    <string name="homework_preview_action_list">名单</string>
+    <string name="homework_note_action">设置本次内容</string>
+    <string name="homework_leave_count">请假 %d</string>
+    <string name="homework_export_scope">选择导出范围</string>
+    <string name="homework_export_all">全部记录</string>
+    <string name="homework_export_month">按月份导出</string>
+    <string name="homework_export_student">按学生导出</string>
+    <string name="homework_export_pick_month">选择月份</string>
+    <string name="homework_export_pick_student">选择学生</string>
+    <string name="homework_export_all_months">全部月份</string>
+    <string name="homework_export_none">该范围内没有可导出的记录</string>
+
+    <string name="status_on_time">交</string>
+    <string name="status_late">补交</string>
+    <string name="status_missing">未交</string>
+    <string name="status_leave">请假</string>
+    <string name="cell_mark_on_time">标记为按时交</string>
+    <string name="cell_mark_late">标记为补交</string>
+    <string name="cell_mark_leave">标记为请假</string>
+    <string name="cell_clear">取消记录</string>
+    <string name="cell_saved">已更新</string>
+
+    <string name="manual_title">手动录入</string>
+    <string name="manual_hint">学号 / 姓名 / 拼音 / 首字母</string>
+    <string name="manual_no_match">没有匹配的学生</string>
+    <string name="manual_status">%1$s · 已交 %2$d/%3$d</string>
+    <string name="manual_exact_hint">回车直接记最匹配的那位</string>
+    <string name="manual_recorded">%s 已记录</string>
+    <string name="manual_already">%s 本次已记录</string>
+    <string name="scan_manual">手输</string>
+    <string name="student_no_index">序号</string>
+    <string name="action_scan_shortcut">去扫码</string>
+    <string name="action_unsubmitted_list">未交名单</string>
+    <string name="homework_item_required">先新建一个作业项</string>
+
+    <string name="settings_about">关于与更新</string>
+    <string name="settings_check_update">检查更新</string>
+    <string name="settings_checking_update">正在检查更新…</string>
+    <string name="settings_update_latest">当前已是最新版本</string>
+    <string name="settings_update_found">发现新版本 %s</string>
+    <string name="settings_update_now">立即更新</string>
+    <string name="settings_update_downloading">正在下载更新…</string>
+    <string name="settings_update_install_hint">请允许安装未知应用，返回后再点一次安装</string>
+    <string name="settings_update_failed">检查更新失败：%s</string>
+    <string name="settings_update_no_apk">最新版本没有可用的 APK</string>
+    <string name="settings_update_size">文件大小：%s</string>
+    <string name="settings_update_notes_empty">包含稳定性改进与体验优化。</string>
 </resources>

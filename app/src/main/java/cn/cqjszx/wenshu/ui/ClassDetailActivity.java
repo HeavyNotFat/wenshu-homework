@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import java.util.ArrayList;
@@ -13,7 +12,8 @@ import java.util.List;
 
 import cn.cqjszx.wenshu.R;
 import cn.cqjszx.wenshu.WenShuApp;
-import cn.cqjszx.wenshu.data.entity.HomeworkSummary;
+import cn.cqjszx.wenshu.data.entity.HomeworkItem;
+import cn.cqjszx.wenshu.data.entity.HomeworkStats;
 import cn.cqjszx.wenshu.data.entity.SchoolClass;
 import cn.cqjszx.wenshu.data.entity.Student;
 import cn.cqjszx.wenshu.data.prefs.AppPrefs;
@@ -21,8 +21,9 @@ import cn.cqjszx.wenshu.data.presets.PresetStore;
 import cn.cqjszx.wenshu.data.repo.AppRepository;
 import cn.cqjszx.wenshu.databinding.ActivityClassDetailBinding;
 import cn.cqjszx.wenshu.ui.adapter.HomeworkAdapter;
+import cn.cqjszx.wenshu.ui.widget.DropdownMenu;
 import cn.cqjszx.wenshu.util.Callback;
-import cn.cqjszx.wenshu.util.ReportFormatter;
+import cn.cqjszx.wenshu.util.DayKey;
 
 public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter.Listener {
 
@@ -37,7 +38,7 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
     private long classId;
     private String className;
     private SchoolClass schoolClass;
-    private final List<HomeworkSummary> homeworks = new ArrayList<>();
+    private final List<HomeworkItem> items = new ArrayList<>();
     private int studentCount;
     private boolean fabCollapsed;
 
@@ -62,8 +63,8 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
         adapter = new HomeworkAdapter(this);
         binding.homeworkList.setLayoutManager(new LinearLayoutManager(this));
         binding.homeworkList.setAdapter(adapter);
-
-        binding.scanButton.setOnClickListener(v -> pickHomeworkAndScan());
+        binding.homeworkList.setHasFixedSize(true);
+        binding.scanButton.setOnClickListener(v -> pickItemAndScan());
         binding.studentsButton.setOnClickListener(v -> {
             Intent intent = new Intent(this, StudentsActivity.class);
             intent.putExtra(StudentsActivity.EXTRA_CLASS_ID, classId);
@@ -76,9 +77,9 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
             intent.putExtra(QrSheetActivity.EXTRA_CLASS_NAME, className);
             startActivity(intent);
         });
-        binding.addHomeworkFab.setOnClickListener(v -> createHomework());
-        binding.emptyHomeworkButton.setOnClickListener(v -> createHomework());
-        binding.subjectExportButton.setOnClickListener(v -> openSubjectExport());
+        binding.addHomeworkFab.setOnClickListener(v -> createHomeworkItem());
+        binding.emptyHomeworkButton.setOnClickListener(v -> createHomeworkItem());
+        binding.subjectExportButton.setOnClickListener(v -> exportStats());
         binding.appBar.addOnOffsetChangedListener((bar, verticalOffset) -> {
             int range = bar.getTotalScrollRange();
             boolean collapsed = range > 0 && Math.abs(verticalOffset) >= range / 2f;
@@ -129,19 +130,19 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
                 studentCount = 0;
             }
         });
-        repository.listHomeworkSummaries(classId, new Callback<List<HomeworkSummary>>() {
+        repository.listHomeworkItems(classId, new Callback<List<HomeworkItem>>() {
             @Override
-            public void onSuccess(List<HomeworkSummary> value) {
-                homeworks.clear();
+            public void onSuccess(List<HomeworkItem> value) {
+                items.clear();
                 if (value != null) {
-                    homeworks.addAll(value);
+                    items.addAll(value);
                 }
-                adapter.submit(homeworks);
-                binding.emptyState.setVisibility(homeworks.isEmpty()
+                adapter.submit(items);
+                binding.emptyState.setVisibility(items.isEmpty()
                         ? View.VISIBLE : View.GONE);
-                binding.homeworkList.setVisibility(homeworks.isEmpty()
+                binding.homeworkList.setVisibility(items.isEmpty()
                         ? View.GONE : View.VISIBLE);
-                if (homeworks.isEmpty()) {
+                if (items.isEmpty()) {
                     binding.appBar.setExpanded(true, true);
                 }
                 updateStats();
@@ -156,7 +157,7 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
 
     private void updateStats() {
         binding.classStats.setText(getString(R.string.class_detail_stats, studentCount,
-                homeworks.size()));
+                items.size()));
     }
 
     private boolean onMenuItemClick(MenuItem item) {
@@ -164,6 +165,13 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
             Intent intent = new Intent(this, ImportActivity.class);
             intent.putExtra(ImportActivity.EXTRA_CLASS_ID, classId);
             intent.putExtra(ImportActivity.EXTRA_CLASS_NAME, className);
+            startActivity(intent);
+            return true;
+        }
+        if (item.getItemId() == R.id.action_export_subject) {
+            Intent intent = new Intent(this, SubjectExportActivity.class);
+            intent.putExtra(SubjectExportActivity.EXTRA_CLASS_ID, classId);
+            intent.putExtra(SubjectExportActivity.EXTRA_CLASS_NAME, className);
             startActivity(intent);
             return true;
         }
@@ -211,14 +219,20 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
         return false;
     }
 
-    private void createHomework() {
+    private void createHomeworkItem() {
         String account = account();
         presets.ensureSeeded(account);
         Dialogs.promptHomework(this, presets.subjects(account),
                 presets.homeworkNames(account), (title, subject, pages) -> {
+                    for (HomeworkItem existing : items) {
+                        if (existing.title != null && existing.title.equals(title)) {
+                            toast(getString(R.string.homework_item_exists, title));
+                            return;
+                        }
+                    }
                     presets.addSubject(account, subject);
                     presets.addHomeworkName(account, title);
-                    repository.createHomework(classId, title, subject, pages, 0L,
+                    repository.createHomeworkItem(classId, title, subject, null,
                             new Callback<Long>() {
                                 @Override
                                 public void onSuccess(Long value) {
@@ -240,72 +254,134 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
         return phone == null || phone.isEmpty() ? "local" : phone;
     }
 
-    private void pickHomeworkAndScan() {
-        if (homeworks.isEmpty()) {
-            toast("请先新建一次作业");
+    private void pickItemAndScan() {
+        if (items.isEmpty()) {
+            toast(getString(R.string.homework_item_name_required));
+            createHomeworkItem();
             return;
         }
-        if (homeworks.size() == 1) {
-            openScan(homeworks.get(0));
+        if (items.size() == 1) {
+            scanToday(items.get(0));
             return;
         }
-        String[] labels = new String[homeworks.size()];
-        for (int i = 0; i < homeworks.size(); i++) {
-            HomeworkSummary summary = homeworks.get(i);
-            String time = ReportFormatter.formatTime(summary.createdAt);
-            String status = getString(R.string.homework_status,
-                    summary.submittedCount, summary.totalStudents);
-            labels[i] = summary.title + "（" + (time.isEmpty() ? "" : time + " · ")
-                    + status + "）";
+        List<DropdownMenu.Item> options = new ArrayList<>();
+        for (HomeworkItem item : items) {
+            options.add(new DropdownMenu.Item(item.title + "（"
+                    + getString(R.string.homework_days_count, item.dayCount()) + "）"));
         }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.scan_title)
-                .setItems(labels, (dialog, which) -> openScan(homeworks.get(which)))
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        DropdownMenu.show(binding.scanButton, getString(R.string.scan_title), options,
+                index -> scanToday(items.get(index)));
     }
 
-    private void openScan(HomeworkSummary homework) {
+    /** 扫码总是扫「今天」这一列：没有就新建，有了直接复用最近加的那一列。 */
+    private void scanToday(HomeworkItem item) {
+        repository.ensureTodayDay(classId, item.title, item.subject,
+                new Callback<Long>() {
+                    @Override
+                    public void onSuccess(Long dayId) {
+                        if (dayId == null) {
+                            return;
+                        }
+                        repository.loadHomeworkSummary(dayId,
+                                new Callback<cn.cqjszx.wenshu.data.entity.HomeworkSummary>() {
+                                    @Override
+                                    public void onSuccess(
+                                            cn.cqjszx.wenshu.data.entity.HomeworkSummary day) {
+                                        if (day == null) {
+                                            return;
+                                        }
+                                        openScan(day.id, item.title, DayKey.label(day.createdAt));
+                                    }
+
+                                    @Override
+                                    public void onError(Throwable error) {
+                                        Dialogs.showError(ClassDetailActivity.this, error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        Dialogs.showError(ClassDetailActivity.this, error);
+                    }
+                });
+    }
+
+    private void openScan(long homeworkId, String title, String dayLabel) {
         Intent intent = new Intent(this, ScanActivity.class);
-        intent.putExtra(ScanActivity.EXTRA_HOMEWORK_ID, homework.id);
+        intent.putExtra(ScanActivity.EXTRA_HOMEWORK_ID, homeworkId);
         intent.putExtra(ScanActivity.EXTRA_CLASS_ID, classId);
         intent.putExtra(ScanActivity.EXTRA_CLASS_NAME, className);
-        intent.putExtra(ScanActivity.EXTRA_HOMEWORK_TITLE, homework.title);
+        intent.putExtra(ScanActivity.EXTRA_HOMEWORK_TITLE, title + " · " + dayLabel);
         startActivity(intent);
     }
 
-    private void openReport(HomeworkSummary homework) {
-        Intent intent = new Intent(this, ReportActivity.class);
-        intent.putExtra(ReportActivity.EXTRA_HOMEWORK_ID, homework.id);
-        intent.putExtra(ReportActivity.EXTRA_CLASS_ID, classId);
-        intent.putExtra(ReportActivity.EXTRA_CLASS_NAME, className);
-        intent.putExtra(ReportActivity.EXTRA_HOMEWORK_TITLE, homework.title);
-        intent.putExtra(ReportActivity.EXTRA_SUBJECT, homework.subject);
+    private void openStats(HomeworkItem item) {
+        Intent intent = new Intent(this, HomeworkStatsActivity.class);
+        intent.putExtra(HomeworkStatsActivity.EXTRA_CLASS_ID, classId);
+        intent.putExtra(HomeworkStatsActivity.EXTRA_CLASS_NAME, className);
+        intent.putExtra(HomeworkStatsActivity.EXTRA_ITEM_TITLE, item.title);
         startActivity(intent);
     }
 
-    private void openSubjectExport() {
-        Intent intent = new Intent(this, SubjectExportActivity.class);
-        intent.putExtra(SubjectExportActivity.EXTRA_CLASS_ID, classId);
-        intent.putExtra(SubjectExportActivity.EXTRA_CLASS_NAME, className);
-        startActivity(intent);
+    private void exportStats() {
+        if (items.isEmpty()) {
+            toast(getString(R.string.homework_stats_empty));
+            return;
+        }
+        repository.listHomeworkStats(classId, new Callback<List<HomeworkStats>>() {
+            @Override
+            public void onSuccess(List<HomeworkStats> value) {
+                if (value == null || value.isEmpty()) {
+                    toast(getString(R.string.homework_stats_empty));
+                    return;
+                }
+                StatsExport.promptAndExport(ClassDetailActivity.this, repository, value,
+                        className, classId, className, binding.subjectExportButton);
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                Dialogs.showError(ClassDetailActivity.this, error);
+            }
+        });
     }
 
     @Override
-    public void onScan(HomeworkSummary item) {
-        openScan(item);
+    public void onOpen(HomeworkItem item) {
+        openStats(item);
     }
 
     @Override
-    public void onReport(HomeworkSummary item) {
-        openReport(item);
+    public void onScan(HomeworkItem item) {
+        scanToday(item);
+    }
+
+    /** 卡片上的「加作业」：给这一项新开一列，同一天连点几次就加几列。 */
+    @Override
+    public void onAddDay(HomeworkItem item) {
+        Dialogs.promptText(this, getString(R.string.homework_add_day) + " · " + item.title,
+                getString(R.string.homework_note_hint), "", false, note ->
+                        repository.addHomeworkDay(classId, item.title, item.subject, note,
+                                new Callback<Long>() {
+                                    @Override
+                                    public void onSuccess(Long value) {
+                                        toast(getString(R.string.homework_add_day_done));
+                                        refresh();
+                                    }
+
+                                    @Override
+                                    public void onError(Throwable error) {
+                                        Dialogs.showError(ClassDetailActivity.this, error);
+                                    }
+                                }));
     }
 
     @Override
-    public void onDelete(HomeworkSummary item) {
+    public void onDelete(HomeworkItem item) {
         Dialogs.confirm(this, getString(R.string.action_delete),
-                getString(R.string.homework_delete_confirm, item.title),
-                () -> repository.deleteHomework(item.id, new Callback<Void>() {
+                getString(R.string.homework_delete_item_confirm, item.title, item.dayCount()),
+                () -> repository.deleteHomeworkItem(classId, item.title, new Callback<Void>() {
                     @Override
                     public void onSuccess(Void value) {
                         toast(getString(R.string.deleted));

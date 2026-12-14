@@ -3,20 +3,24 @@ package cn.cqjszx.wenshu.ui;
 import android.app.Activity;
 import android.content.Context;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.ArrayAdapter;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
+import java.util.Collections;
 import java.util.List;
 
 import cn.cqjszx.wenshu.R;
@@ -160,39 +164,93 @@ public final class Dialogs {
         noInput.requestFocus();
     }
 
+    private interface OptionCallback {
+        void onSelected(String value);
+    }
+
+    private static void showOptions(Activity activity, ScrollView panel, LinearLayout list,
+                                    List<String> options, OptionCallback callback) {
+        if (panel.getVisibility() == View.VISIBLE) {
+            panel.setVisibility(View.GONE);
+            return;
+        }
+        list.removeAllViews();
+        if (options == null || options.isEmpty()) {
+            panel.setVisibility(View.GONE);
+            return;
+        }
+        LayoutInflater inflater = LayoutInflater.from(activity);
+        for (String option : options) {
+            TextView item = (TextView) inflater.inflate(R.layout.item_dropdown, list, false);
+            item.setText(option);
+            item.setOnClickListener(v -> {
+                callback.onSelected(option);
+                panel.setVisibility(View.GONE);
+            });
+            list.addView(item);
+        }
+        int rows = Math.min(options.size(), 4);
+        panel.getLayoutParams().height = Math.round(activity.getResources()
+                .getDisplayMetrics().density * (rows * 46 + 2));
+        panel.setVisibility(View.VISIBLE);
+        panel.scrollTo(0, 0);
+    }
+
+    private static void hideKeyboard(Activity activity, View view) {
+        InputMethodManager manager = (InputMethodManager) activity.getSystemService(
+                Context.INPUT_METHOD_SERVICE);
+        if (manager != null) {
+            manager.hideSoftInputFromWindow(view.getWindowToken(), 0);
+        }
+    }
+
     public static void promptHomework(Activity activity, List<String> subjects,
                                       List<String> names, HomeworkCallback callback) {
         DialogHomeworkBinding binding = DialogHomeworkBinding.inflate(
                 LayoutInflater.from(activity));
         TextInputLayout titleLayout = binding.titleLayout;
-        MaterialAutoCompleteTextView titleInput = binding.titleInput;
+        TextInputEditText titleInput = binding.titleInput;
         TextInputLayout subjectLayout = binding.subjectLayout;
-        MaterialAutoCompleteTextView subjectInput = binding.subjectInput;
+        TextInputEditText subjectInput = binding.subjectInput;
         titleLayout.setHint(activity.getString(R.string.homework_name_hint));
         subjectLayout.setHint(activity.getString(R.string.homework_subject_hint));
-        if (names != null && !names.isEmpty()) {
-            titleInput.setAdapter(new ArrayAdapter<>(activity,
-                    android.R.layout.simple_dropdown_item_1line, names));
-            titleInput.setThreshold(0);
-            titleInput.setOnClickListener(v -> titleInput.showDropDown());
-            titleInput.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) {
-                    titleInput.postDelayed(titleInput::showDropDown, 200);
-                }
+
+        List<String> nameOptions = names == null ? Collections.emptyList() : names;
+        if (nameOptions.isEmpty()) {
+            titleLayout.setEndIconVisible(false);
+        } else {
+            titleLayout.setEndIconOnClickListener(v -> {
+                binding.subjectDropdown.setVisibility(View.GONE);
+                hideKeyboard(activity, titleInput);
+                showOptions(activity, binding.titleDropdown, binding.titleOptions, nameOptions,
+                        value -> {
+                            titleInput.setText(value);
+                            titleInput.setSelection(titleInput.length());
+                        });
             });
         }
-        if (subjects != null && !subjects.isEmpty()) {
-            subjectInput.setAdapter(new ArrayAdapter<>(activity,
-                    android.R.layout.simple_dropdown_item_1line, subjects));
-            subjectInput.setText(subjects.contains("数学") ? "数学" : subjects.get(0), false);
-            subjectInput.setThreshold(0);
-            subjectInput.setOnClickListener(v -> subjectInput.showDropDown());
-            subjectInput.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) {
-                    subjectInput.postDelayed(subjectInput::showDropDown, 200);
-                }
-            });
+
+        List<String> subjectOptions = subjects == null ? Collections.emptyList() : subjects;
+        if (subjectOptions.isEmpty()) {
+            subjectLayout.setEndIconVisible(false);
+            subjectInput.setFocusableInTouchMode(true);
+            subjectInput.setFocusable(true);
+            subjectInput.setCursorVisible(true);
+            subjectInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        } else {
+            String defaultSubject = subjectOptions.contains("数学")
+                    ? "数学" : subjectOptions.get(0);
+            subjectInput.setText(defaultSubject);
+            View.OnClickListener showSubjects = v -> {
+                binding.titleDropdown.setVisibility(View.GONE);
+                hideKeyboard(activity, subjectInput);
+                showOptions(activity, binding.subjectDropdown, binding.subjectOptions,
+                        subjectOptions, value -> subjectInput.setText(value));
+            };
+            subjectInput.setOnClickListener(showSubjects);
+            subjectLayout.setEndIconOnClickListener(showSubjects);
         }
+
         titleInput.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -204,6 +262,7 @@ public final class Dialogs {
 
             @Override
             public void afterTextChanged(Editable s) {
+                binding.titleDropdown.setVisibility(View.GONE);
                 HomeworkMetaParser.Parsed parsed = HomeworkMetaParser.parse(
                         s == null ? "" : s.toString());
                 binding.pageInfo.setText(activity.getString(R.string.homework_pages_detected,

@@ -102,6 +102,37 @@ public class StudentFileParserTest {
     }
 
     @Test
+    public void skipsTitleRowBeforeHeader() throws Exception {
+        String csv = "12班学生信息\n序号,姓名\n1,张三\n2,李四\n";
+        StudentFileParser.Result result = StudentFileParser.parse(
+                new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), "名单.csv");
+        assertEquals(2, result.rows.size());
+        assertEquals("1", result.rows.get(0).studentNo);
+        assertEquals("张三", result.rows.get(0).name);
+        assertEquals("李四", result.rows.get(1).name);
+    }
+
+    @Test
+    public void skipsHeaderWhenNoAliasMatched() throws Exception {
+        String csv = "12班学生信息\n学号,姓名\n01,张三\n";
+        StudentFileParser.Result result = StudentFileParser.parse(
+                new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), "名单.csv");
+        assertEquals(1, result.rows.size());
+        assertEquals("01", result.rows.get(0).studentNo);
+        assertEquals("张三", result.rows.get(0).name);
+    }
+
+    @Test
+    public void prefersStudentNoOverIndexColumn() throws Exception {
+        String csv = "序号,学号,姓名\n1,01,张三\n";
+        StudentFileParser.Result result = StudentFileParser.parse(
+                new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), "名单.csv");
+        assertEquals(1, result.rows.size());
+        assertEquals("01", result.rows.get(0).studentNo);
+        assertEquals("张三", result.rows.get(0).name);
+    }
+
+    @Test
     public void emptySheetProducesReadableError() {
         byte[] empty;
         try (XSSFWorkbook workbook = new XSSFWorkbook();

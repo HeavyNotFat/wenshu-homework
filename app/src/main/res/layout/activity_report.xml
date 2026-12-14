@@ -39,6 +39,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/report_tab_submitted" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabLeave"
+            style="@style/Widget.WenShu.Button.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/report_tab_leave" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
     <TextView

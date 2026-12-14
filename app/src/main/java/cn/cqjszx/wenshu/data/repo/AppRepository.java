@@ -3,7 +3,11 @@ package cn.cqjszx.wenshu.data.repo;
 import android.database.sqlite.SQLiteConstraintException;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 
 import cn.cqjszx.wenshu.data.dao.ClassDao;
@@ -14,9 +18,12 @@ import cn.cqjszx.wenshu.data.dao.SubmissionDao;
 import cn.cqjszx.wenshu.data.db.AppDatabase;
 import cn.cqjszx.wenshu.data.entity.ClassSummary;
 import cn.cqjszx.wenshu.data.entity.Homework;
+import cn.cqjszx.wenshu.data.entity.HomeworkItem;
+import cn.cqjszx.wenshu.data.entity.HomeworkStats;
 import cn.cqjszx.wenshu.data.entity.HomeworkSummary;
 import cn.cqjszx.wenshu.data.entity.OutboxEntry;
 import cn.cqjszx.wenshu.data.entity.SchoolClass;
+import cn.cqjszx.wenshu.data.entity.StatsCell;
 import cn.cqjszx.wenshu.data.entity.Student;
 import cn.cqjszx.wenshu.data.entity.SubjectCell;
 import cn.cqjszx.wenshu.data.entity.Submission;
@@ -24,6 +31,7 @@ import cn.cqjszx.wenshu.data.imports.ImportRow;
 import cn.cqjszx.wenshu.data.prefs.AppPrefs;
 import cn.cqjszx.wenshu.util.AppExecutors;
 import cn.cqjszx.wenshu.util.Callback;
+import cn.cqjszx.wenshu.util.DayKey;
 
 /**
  * 业务数据的唯一入口：所有读写都在 IO 线程完成，结果回投主线程。
@@ -35,6 +43,8 @@ public class AppRepository {
 
     public static final class ImportResult {
         public int inserted;
+        public int updated;
+        public int removed;
         public int skipped;
         public final List<String> duplicates = new ArrayList<>();
     }
@@ -214,8 +224,14 @@ public class AppRepository {
     public ImportResult importStudentsBlocking(long classId, List<ImportRow> rows) {
         ImportResult result = new ImportResult();
         long now = System.currentTimeMillis();
-        final int[] seatRef = {nextSeatNo(classId)};
         db.runInTransaction(() -> {
+            List<Student> existing = studentDao.listByClass(classId);
+            Map<String, Student> existingByNo = new HashMap<>();
+            for (Student student : existing) {
+                existingByNo.put(student.studentNo, student);
+            }
+            Set<String> importedNos = new HashSet<>();
+            int seat = 1;
             for (ImportRow row : rows) {
                 String no = row.studentNo == null ? "" : row.studentNo.trim();
                 String name = row.name == null ? "" : row.name.trim();
@@ -223,12 +239,25 @@ public class AppRepository {
                     result.skipped++;
                     continue;
                 }
-                if (studentDao.findByNo(classId, no) != null) {
+                if (!importedNos.add(no)) {
                     result.skipped++;
                     result.duplicates.add(no);
                     continue;
                 }
-                Student student = Student.create(classId, no, name, seatRef[0]++, now);
+                Student matched = existingByNo.get(no);
+                if (matched != null) {
+                    matched.name = name;
+                    matched.seatNo = seat;
+                    matched.updatedAt = now;
+                    studentDao.update(matched);
+                    enqueue(OutboxEntry.TYPE_STUDENT, matched.id, "upsert",
+                            String.valueOf(classId));
+                    result.updated++;
+                    seat++;
+                    continue;
+                }
+                Student student = Student.create(classId, no, name, seat, now);
+                seat++;
                 try {
                     long id = studentDao.insertIgnore(student);
                     if (id > 0) {
@@ -241,6 +270,22 @@ public class AppRepository {
                 } catch (SQLiteConstraintException e) {
                     result.skipped++;
                 }
+            }
+            for (Student student : existing) {
+                if (importedNos.contains(student.studentNo)) {
+                    continue;
+                }
+                student.deleted = true;
+                student.updatedAt = now;
+                student.studentNo = student.studentNo + "#" + student.id;
+                studentDao.update(student);
+                if (student.remoteId == null) {
+                    outboxDao.deleteByEntity(OutboxEntry.TYPE_STUDENT, student.id);
+                } else {
+                    enqueue(OutboxEntry.TYPE_STUDENT, student.id, "delete",
+                            String.valueOf(classId));
+                }
+                result.removed++;
             }
         });
         return result;
@@ -257,8 +302,107 @@ public class AppRepository {
 
     // ------------------------------------------------------------------ 作业
 
-    public void listHomeworkSummaries(long classId, Callback<List<HomeworkSummary>> callback) {
-        run(callback, () -> homeworkDao.summaries(classId));
+    /**
+     * 作业项列表：同名 homeworks 行合并成一项，项内按日期升序排成列。
+     *
+     * <p>即使班级还没有学生也会返回条目，卡片不会凭空消失。
+     */
+    public void listHomeworkItems(long classId, Callback<List<HomeworkItem>> callback) {
+        run(callback, () -> homeworkItemsBlocking(classId));
+    }
+
+    public List<HomeworkItem> homeworkItemsBlocking(long classId) {
+        List<HomeworkSummary> summaries = homeworkDao.summaries(classId);
+        List<HomeworkItem> items = new ArrayList<>();
+        HomeworkItem current = null;
+        String currentTitle = null;
+        for (HomeworkSummary summary : summaries) {
+            String title = summary.title == null ? "" : summary.title;
+            if (current == null || !title.equals(currentTitle)) {
+                current = new HomeworkItem(title);
+                currentTitle = title;
+                items.add(current);
+            }
+            current.days.add(summary);
+        }
+        for (HomeworkItem item : items) {
+            item.days.sort((a, b) -> a.createdAt != b.createdAt
+                    ? Long.compare(a.createdAt, b.createdAt) : Long.compare(a.id, b.id));
+            HomeworkSummary latest = item.days.get(item.days.size() - 1);
+            item.totalStudents = latest.totalStudents;
+            item.latestSubmitted = latest.submittedCount;
+            item.latestLateCount = latest.lateCount;
+            item.latestLeaveCount = latest.leaveCount;
+            item.latestCreatedAt = latest.createdAt;
+            item.latestNote = latest.note;
+            for (HomeworkSummary day : item.days) {
+                if (day.subject != null && !day.subject.trim().isEmpty()) {
+                    item.subject = day.subject;
+                    break;
+                }
+            }
+        }
+        // 最近布置过的作业项排在最前面
+        items.sort((a, b) -> Long.compare(b.latestCreatedAt, a.latestCreatedAt));
+        return items;
+    }
+
+    public void loadHomeworkStats(long classId, String itemTitle, Callback<HomeworkStats> callback) {
+        run(callback, () -> homeworkStatsBlocking(classId, itemTitle));
+    }
+
+    /** 导出整班用量：每个作业项一份矩阵，顺序与卡片列表一致。 */
+    public void listHomeworkStats(long classId, Callback<List<HomeworkStats>> callback) {
+        run(callback, () -> {
+            List<HomeworkStats> all = new ArrayList<>();
+            for (HomeworkItem item : homeworkItemsBlocking(classId)) {
+                all.add(homeworkStatsBlocking(classId, item.title));
+            }
+            return all;
+        });
+    }
+
+    public HomeworkStats homeworkStatsBlocking(long classId, String itemTitle) {
+        HomeworkStats stats = new HomeworkStats();
+        SchoolClass schoolClass = classDao.byId(classId);
+        stats.className = schoolClass == null ? "" : schoolClass.name;
+        stats.itemTitle = itemTitle;
+        stats.days.addAll(homeworkDao.summariesByItem(classId, itemTitle));
+        stats.students.addAll(studentDao.listByClass(classId));
+        stats.initGrid();
+        for (StatsCell cell : homeworkDao.statsCells(classId)) {
+            if (!itemTitle.equals(cell.itemTitle) || cell.status == null) {
+                continue;
+            }
+            int dayIndex = indexOfDay(stats.days, cell.dayId);
+            if (dayIndex < 0) {
+                continue;
+            }
+            int studentIndex = indexOfStudent(stats.students, cell.studentId);
+            if (studentIndex < 0) {
+                continue;
+            }
+            stats.setStatus(studentIndex, dayIndex, cell.status);
+        }
+        return stats;
+    }
+
+    private static int indexOfDay(List<HomeworkSummary> days, long dayId) {
+        for (int i = 0; i < days.size(); i++) {
+            if (days.get(i).id == dayId) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int indexOfStudent(List<Student> students, long studentId) {
+        for (int i = 0; i < students.size(); i++) {
+            if (students.get(i).id == studentId) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public void loadHomework(long homeworkId, Callback<Homework> callback) {
@@ -269,6 +413,64 @@ public class AppRepository {
         run(callback, () -> homeworkDao.summary(homeworkId));
     }
 
+    /** 新建作业项：同时开出今天这一列，避免出现「有项没列」的空状态。 */
+    public void createHomeworkItem(long classId, String title, String subject, String note,
+                                   Callback<Long> callback) {
+        run(callback, () -> {
+            String name = title == null ? "" : title.trim();
+            if (name.isEmpty()) {
+                throw new IllegalArgumentException("作业名称不能为空");
+            }
+            requireTitleFree(classId, name, null);
+            return insertDay(classId, name, subject, note);
+        });
+    }
+
+    private void requireTitleFree(long classId, String title, String allowExisting) {
+        for (String existing : homeworkDao.itemTitles(classId)) {
+            if (existing != null && existing.equals(title)
+                    && (allowExisting == null || !allowExisting.equals(title))) {
+                throw new IllegalArgumentException("已经有一个叫「" + title + "」的作业项");
+            }
+        }
+    }
+
+    /**
+     * 手工加一列：不按日期去重，点几次就加几列。
+     *
+     * <p>同一天排两次作业是真实场景（早读交一次、午休交一次），靠当天备注区分；
+     * 想去重的是「扫码自动补列」，那走 {@link #ensureTodayDay}。
+     */
+    public void addHomeworkDay(long classId, String itemTitle, String subject, String note,
+                               Callback<Long> callback) {
+        run(callback, () -> insertDay(classId, itemTitle, subject, note));
+    }
+
+    /** 扫码前的兜底：今天已经有这一项就复用最近加的那一列，没有才建。 */
+    public void ensureTodayDay(long classId, String itemTitle, String subject,
+                               Callback<Long> callback) {
+        run(callback, () -> {
+            int today = DayKey.today();
+            List<HomeworkSummary> days = homeworkDao.summariesByItem(classId, itemTitle);
+            // 倒着找：同一天可能排过多次，扫码应该落在刚加的那一列上
+            for (int i = days.size() - 1; i >= 0; i--) {
+                if (DayKey.of(days.get(i).createdAt) == today) {
+                    return days.get(i).id;
+                }
+            }
+            return insertDay(classId, itemTitle, subject, null);
+        });
+    }
+
+    private long insertDay(long classId, String title, String subject, String note) {
+        long now = System.currentTimeMillis();
+        Homework homework = Homework.create(classId, title, subject,
+                note == null || note.trim().isEmpty() ? null : note.trim(), 1, 0L, now);
+        long id = homeworkDao.insert(homework);
+        enqueue(OutboxEntry.TYPE_HOMEWORK, id, "upsert", String.valueOf(classId));
+        return id;
+    }
+
     public void createHomework(long classId, String title, String subject, long dueAt,
                                Callback<Long> callback) {
         createHomework(classId, title, subject, 1, dueAt, callback);
@@ -276,12 +478,48 @@ public class AppRepository {
 
     public void createHomework(long classId, String title, String subject, int pages,
                                long dueAt, Callback<Long> callback) {
+        createHomework(classId, title, subject, null, pages, dueAt, callback);
+    }
+
+    public void createHomework(long classId, String title, String subject, String note, int pages,
+                               long dueAt, Callback<Long> callback) {
         run(callback, () -> {
             long now = System.currentTimeMillis();
-            Homework homework = Homework.create(classId, title.trim(), subject, pages, dueAt, now);
+            Homework homework = Homework.create(classId, title.trim(), subject, note, pages,
+                    dueAt, now);
             long id = homeworkDao.insert(homework);
             enqueue(OutboxEntry.TYPE_HOMEWORK, id, "upsert", String.valueOf(classId));
             return id;
+        });
+    }
+
+    /** 改作业项名称：该项下所有列一起改，云端按 remoteId 更新，不会拆成两项。 */
+    public void renameHomeworkItem(long classId, String oldTitle, String newTitle,
+                                   Callback<Void> callback) {
+        run(callback, () -> {
+            String name = newTitle == null ? "" : newTitle.trim();
+            if (name.isEmpty()) {
+                throw new IllegalArgumentException("作业名称不能为空");
+            }
+            if (name.equals(oldTitle)) {
+                return null;
+            }
+            requireTitleFree(classId, name, oldTitle);
+            long now = System.currentTimeMillis();
+            homeworkDao.renameItem(classId, oldTitle, name, now);
+            for (Homework homework : homeworkDao.daysOfItem(classId, name)) {
+                enqueue(OutboxEntry.TYPE_HOMEWORK, homework.id, "upsert", String.valueOf(classId));
+            }
+            return null;
+        });
+    }
+
+    public void updateHomeworkNote(long homeworkId, String note, Callback<Void> callback) {
+        run(callback, () -> {
+            homeworkDao.updateNote(homeworkId,
+                    note == null || note.trim().isEmpty() ? null : note.trim(),
+                    System.currentTimeMillis());
+            return null;
         });
     }
 
@@ -299,6 +537,22 @@ public class AppRepository {
         });
     }
 
+    /** 删除整个作业项（连同所有列与收缴记录，由外键级联）。 */
+    public void deleteHomeworkItem(long classId, String itemTitle, Callback<Void> callback) {
+        run(callback, () -> {
+            for (Homework homework : homeworkDao.daysOfItem(classId, itemTitle)) {
+                if (homework.remoteId != null) {
+                    enqueue(OutboxEntry.TYPE_HOMEWORK, homework.id, "delete",
+                            String.valueOf(classId));
+                } else {
+                    outboxDao.deleteByEntity(OutboxEntry.TYPE_HOMEWORK, homework.id);
+                }
+            }
+            homeworkDao.hardDeleteItem(classId, itemTitle);
+            return null;
+        });
+    }
+
     // ------------------------------------------------------------------ 提交
 
     /**
@@ -312,21 +566,45 @@ public class AppRepository {
 
     /**
      * 同步版本，供已经在串行 IO 线程上的调用方（扫码链路）直接使用。
+     * 状态按「录入日 vs 布置日」自动判定，晚于布置日即为补交。
      *
-     * @return true 表示新增了一条收缴记录
+     * :returns: true 表示新增了一条收缴记录
      */
     public boolean markSubmittedBlocking(long homeworkId, long studentId, String payload) {
+        Homework homework = homeworkDao.byId(homeworkId);
+        int status = homework != null && DayKey.isLate(homework.createdAt, 0)
+                ? Submission.STATUS_LATE : Submission.STATUS_ON_TIME;
+        return markSubmittedBlocking(homeworkId, studentId, payload, status);
+    }
+
+    public boolean markSubmittedBlocking(long homeworkId, long studentId, String payload,
+                                         int status) {
         Submission existing = submissionDao.find(homeworkId, studentId);
         if (existing != null) {
+            if (existing.status != status) {
+                submissionDao.updateStatus(homeworkId, studentId, status);
+                enqueue(OutboxEntry.TYPE_SUBMISSION, submissionOutboxKey(homeworkId, studentId),
+                        "upsert", homeworkId + ":" + studentId);
+            }
             return false;
         }
         Submission submission = Submission.create(
                 homeworkId, studentId, payload, prefs.getDeviceName(),
-                System.currentTimeMillis());
+                System.currentTimeMillis(), status);
         submissionDao.insert(submission);
         enqueue(OutboxEntry.TYPE_SUBMISSION, submissionOutboxKey(homeworkId, studentId),
                 "upsert", homeworkId + ":" + studentId);
         return true;
+    }
+
+    /**
+     * 手动录入或表格里改状态：没有记录就补一条，已有记录就改状态。
+     *
+     * :returns: true 表示新增
+     */
+    public void recordSubmission(long homeworkId, long studentId, int status,
+                                 Callback<Boolean> callback) {
+        run(callback, () -> markSubmittedBlocking(homeworkId, studentId, "manual", status));
     }
 
     /**
@@ -345,6 +623,14 @@ public class AppRepository {
     public void listSubmitted(long homeworkId, long classId,
                               Callback<List<Student>> callback) {
         run(callback, () -> submissionDao.listSubmitted(homeworkId, classId));
+    }
+
+    public void listLeave(long homeworkId, long classId, Callback<List<Student>> callback) {
+        run(callback, () -> submissionDao.listLeave(homeworkId, classId));
+    }
+
+    public void listLate(long homeworkId, long classId, Callback<List<Student>> callback) {
+        run(callback, () -> submissionDao.listLate(homeworkId, classId));
     }
 
     public void listSubjects(long classId, Callback<List<String>> callback) {

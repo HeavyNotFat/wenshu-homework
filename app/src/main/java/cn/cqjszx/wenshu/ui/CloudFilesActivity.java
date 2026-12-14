@@ -26,7 +26,7 @@ import cn.cqjszx.wenshu.util.MediaStoreExport;
 import cn.cqjszx.wenshu.util.StudentImporter;
 
 /**
- * 云存储空间：列出当前账号上传过的导出文件，支持下载到「下载/文枢」、删除与上传本地文件。
+ * 云存储空间：列出当前账号上传过的导出文件，支持下载到「下载/作业统计」、删除与上传本地文件。
  *
  * <p>文件本身只保存在服务端站点目录里且被 nginx 拒绝直连，列表与下载都必须带登录令牌。
  */
@@ -67,6 +67,7 @@ public class CloudFilesActivity extends BaseActivity implements CloudFileAdapter
         adapter = new CloudFileAdapter(this);
         binding.cloudList.setLayoutManager(new LinearLayoutManager(this));
         binding.cloudList.setAdapter(adapter);
+        binding.cloudList.setHasFixedSize(true);
     }
 
     @Override

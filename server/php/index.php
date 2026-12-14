@@ -652,6 +652,19 @@ function handle_health(): void
         'pnvsConfigured' => (string) cfg('aliyun.ak_id') !== '']);
 }
 
+function handle_app_latest(): void
+{
+    $path = __DIR__ . '/update.json';
+    if (!is_file($path)) {
+        fail(404, '未配置更新信息');
+    }
+    $data = json_decode((string) file_get_contents($path), true);
+    if (!is_array($data)) {
+        fail(500, '更新信息格式错误');
+    }
+    json_out(200, $data);
+}
+
 function handle_presets_get(): void
 {
     $phone = auth_phone();
@@ -1177,6 +1190,9 @@ $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
 if ($method === 'GET' && $path === '/api/v1/health') {
     handle_health();
+}
+if ($method === 'GET' && $path === '/api/v1/app/latest') {
+    handle_app_latest();
 }
 if ($method === 'GET' && $path === '/api/v1/sync/pull') {
     if (auth_phone() === null) {

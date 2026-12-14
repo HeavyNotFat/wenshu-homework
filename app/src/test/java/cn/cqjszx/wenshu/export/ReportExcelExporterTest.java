@@ -154,7 +154,7 @@ public class ReportExcelExporterTest {
     @Test
     public void defaultFileNameIsSafe() {
         String name = ReportExcelExporter.defaultFileName("初二(12)班", "数学/练习:1");
-        assertTrue(name.startsWith("文枢-"));
+        assertTrue(name.startsWith("作业统计-"));
         assertTrue(name.contains("收缴统计"));
         assertTrue(!name.contains("/") && !name.contains(":"));
     }

@@ -26,11 +26,21 @@ import androidx.room.Index;
         indices = {@Index("homeworkId"), @Index("studentId")})
 public class Submission {
 
+    /** 当天扫码/录入，算按时交。 */
+    public static final int STATUS_ON_TIME = 0;
+
+    public static final int STATUS_LATE = 1;
+
+    public static final int STATUS_LEAVE = 2;
+
     public long homeworkId;
 
     public long studentId;
 
     public long scannedAt;
+
+    /** {@link #STATUS_ON_TIME} 或 {@link #STATUS_LATE}；只在本机使用。 */
+    public int status;
 
     /** 原始加密载荷，便于审计与排查。 */
     public String qrPayload;
@@ -44,12 +54,22 @@ public class Submission {
 
     public static Submission create(long homeworkId, long studentId, String payload, String device,
                                     long now) {
+        return create(homeworkId, studentId, payload, device, now, STATUS_ON_TIME);
+    }
+
+    public static Submission create(long homeworkId, long studentId, String payload, String device,
+                                    long now, int status) {
         Submission s = new Submission();
         s.homeworkId = homeworkId;
         s.studentId = studentId;
         s.scannedAt = now;
+        s.status = status;
         s.qrPayload = payload;
         s.scanDevice = device;
         return s;
+    }
+
+    public boolean isLate() {
+        return status == STATUS_LATE;
     }
 }

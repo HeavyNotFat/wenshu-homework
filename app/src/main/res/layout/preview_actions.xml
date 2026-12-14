@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    android:orientation="horizontal">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/previewActionNote"
+        style="@style/Widget.WenShu.Button.Action.Compact"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/homework_preview_action_note" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/previewActionScan"
+        style="@style/Widget.WenShu.Button.Action.Compact"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/homework_scan_short" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/previewActionReport"
+        style="@style/Widget.WenShu.Button.Action.Compact"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/homework_preview_action_list" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/previewActionDelete"
+        style="@style/Widget.WenShu.Button.Action.Compact.Danger"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/action_delete" />
+</LinearLayout>

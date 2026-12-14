@@ -27,7 +27,7 @@ import cn.cqjszx.wenshu.data.entity.Submission;
                 Submission.class,
                 OutboxEntry.class
         },
-        version = 2,
+        version = 3,
         exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
 
@@ -37,6 +37,16 @@ public abstract class AppDatabase extends RoomDatabase {
         @Override
         public void migrate(SupportSQLiteDatabase database) {
             database.execSQL("ALTER TABLE homeworks ADD COLUMN pages INTEGER NOT NULL DEFAULT 1");
+        }
+    };
+
+    /** 作业项分组 + 每日列备注 + 补交状态。 */
+    static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE homeworks ADD COLUMN note TEXT");
+            database.execSQL(
+                    "ALTER TABLE submissions ADD COLUMN status INTEGER NOT NULL DEFAULT 0");
         }
     };
 
@@ -58,7 +68,7 @@ public abstract class AppDatabase extends RoomDatabase {
                 if (instance == null) {
                     instance = Room.databaseBuilder(
                                     context.getApplicationContext(), AppDatabase.class, DB_NAME)
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                             .build();
                 }
             }

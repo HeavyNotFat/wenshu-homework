@@ -6,11 +6,11 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.PopupMenu;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import cn.cqjszx.wenshu.R;
@@ -19,6 +19,7 @@ import cn.cqjszx.wenshu.data.entity.Student;
 import cn.cqjszx.wenshu.data.repo.AppRepository;
 import cn.cqjszx.wenshu.databinding.ActivityStudentsBinding;
 import cn.cqjszx.wenshu.ui.adapter.StudentAdapter;
+import cn.cqjszx.wenshu.ui.widget.DropdownMenu;
 import cn.cqjszx.wenshu.util.Callback;
 
 public class StudentsActivity extends BaseActivity implements StudentAdapter.Listener {
@@ -34,6 +35,7 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
     private String className;
     private String query = "";
     private boolean autoImportLaunched;
+    private final List<Student> allStudents = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +53,7 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
         adapter = new StudentAdapter(this);
         binding.studentList.setLayoutManager(new LinearLayoutManager(this));
         binding.studentList.setAdapter(adapter);
+        binding.studentList.setHasFixedSize(true);
 
         binding.addStudentFab.setOnClickListener(v -> addStudent());
         binding.emptyStudentButton.setOnClickListener(v -> addStudent());
@@ -67,7 +70,7 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
             @Override
             public void afterTextChanged(Editable s) {
                 query = s == null ? "" : s.toString().trim();
-                load();
+                applyFilter();
             }
         });
 
@@ -84,7 +87,7 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
     @Override
     protected void onResume() {
         super.onResume();
-        load();
+        loadFromDatabase();
         cn.cqjszx.wenshu.util.AutoSync.request();
     }
 
@@ -94,7 +97,7 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
                     @Override
                     public void onSuccess(Long value) {
                         toast(getString(R.string.saved));
-                        load();
+                        loadFromDatabase();
                     }
 
                     @Override
@@ -104,23 +107,15 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
                 }));
     }
 
-    private void load() {
+    private void loadFromDatabase() {
         repository.listStudents(classId, new Callback<List<Student>>() {
             @Override
             public void onSuccess(List<Student> value) {
-                java.util.List<Student> filtered = new java.util.ArrayList<>();
+                allStudents.clear();
                 if (value != null) {
-                    for (Student student : value) {
-                        if (cn.cqjszx.wenshu.util.PinyinUtils.matches(
-                                student.name, student.studentNo, query)) {
-                            filtered.add(student);
-                        }
-                    }
+                    allStudents.addAll(value);
                 }
-                adapter.submit(filtered);
-                boolean empty = filtered.isEmpty();
-                binding.emptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
-                binding.studentList.setVisibility(empty ? View.GONE : View.VISIBLE);
+                applyFilter();
             }
 
             @Override
@@ -128,6 +123,20 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
                 Dialogs.showError(StudentsActivity.this, error);
             }
         });
+    }
+
+    private void applyFilter() {
+        List<Student> filtered = new ArrayList<>();
+        for (Student student : allStudents) {
+            if (cn.cqjszx.wenshu.util.PinyinUtils.matches(
+                    student.name, student.studentNo, query)) {
+                filtered.add(student);
+            }
+        }
+        adapter.submit(filtered);
+        boolean empty = filtered.isEmpty();
+        binding.emptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
+        binding.studentList.setVisibility(empty ? View.GONE : View.VISIBLE);
     }
 
     private boolean onMenuItemClick(MenuItem item) {
@@ -147,11 +156,11 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
 
     @Override
     public void onMore(Student item, View anchor) {
-        PopupMenu popup = new PopupMenu(this, anchor);
-        popup.getMenu().add(0, 1, 0, R.string.action_edit);
-        popup.getMenu().add(0, 2, 1, R.string.action_delete);
-        popup.setOnMenuItemClickListener(menuItem -> {
-            if (menuItem.getItemId() == 1) {
+        List<DropdownMenu.Item> options = new ArrayList<>();
+        options.add(new DropdownMenu.Item(getString(R.string.action_edit)));
+        options.add(new DropdownMenu.Item(getString(R.string.action_delete), R.color.error));
+        DropdownMenu.show(anchor, null, options, index -> {
+            if (index == 0) {
                 Dialogs.promptStudent(this, item, (no, name) -> {
                     item.studentNo = no;
                     item.name = name;
@@ -159,7 +168,7 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
                         @Override
                         public void onSuccess(Void value) {
                             toast(getString(R.string.saved));
-                            load();
+                            loadFromDatabase();
                         }
 
                         @Override
@@ -168,16 +177,16 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
                         }
                     });
                 });
-                return true;
+                return;
             }
-            if (menuItem.getItemId() == 2) {
+            if (index == 1) {
                 Dialogs.confirm(this, getString(R.string.action_delete),
                         getString(R.string.student_delete_confirm, item.name), () ->
                                 repository.deleteStudent(item, new Callback<Void>() {
                                     @Override
                                     public void onSuccess(Void value) {
                                         toast(getString(R.string.deleted));
-                                        load();
+                                        loadFromDatabase();
                                     }
 
                                     @Override
@@ -185,11 +194,8 @@ public class StudentsActivity extends BaseActivity implements StudentAdapter.Lis
                                         toast(error.getMessage());
                                     }
                                 }));
-                return true;
             }
-            return false;
         });
-        popup.show();
     }
 
     @Override
