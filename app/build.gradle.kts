@@ -40,6 +40,7 @@ android {
 
         resValue("string", "pnvs_scheme_key", localSecret("pnvs.scheme.key"))
         resValue("string", "sms_scene_code", localSecret("pnvs.sms.scene.code"))
+        resValue("string", "pnvs_scheme_code", localSecret("pnvs.scheme.code"))
         buildConfigField("String", "QR_DEFAULT_SECRET",
             "\"${localSecret("qr.default.secret")}\"")
     }

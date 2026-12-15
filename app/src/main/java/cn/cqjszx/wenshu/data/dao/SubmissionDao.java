@@ -20,8 +20,14 @@ public interface SubmissionDao {
     @Query("SELECT * FROM submissions WHERE homeworkId = :homeworkId AND studentId = :studentId")
     Submission find(long homeworkId, long studentId);
 
+    @Query("SELECT * FROM submissions WHERE homeworkId = :homeworkId ORDER BY scannedAt DESC")
+    List<Submission> listByHomework(long homeworkId);
+
     @Query("SELECT COUNT(*) FROM submissions WHERE homeworkId = :homeworkId")
     int countForHomework(long homeworkId);
+
+    @Query("SELECT COUNT(*) FROM submissions WHERE homeworkId = :homeworkId AND status = 1")
+    int countLate(long homeworkId);
 
     @Query("UPDATE submissions SET status = :status WHERE homeworkId = :homeworkId "
             + "AND studentId = :studentId")
@@ -52,6 +58,9 @@ public interface SubmissionDao {
             + "ORDER BY c.name, s.seatNo, s.studentNo, h.createdAt, h.id")
     List<SubjectCell> listSubjectCells(String subject, long classId, long start, long end);
 
+    @Query("SELECT COUNT(*) FROM submissions")
+    int countAll();
+
     @Query("SELECT s.* FROM students s LEFT JOIN submissions sub "
             + "ON sub.studentId = s.id AND sub.homeworkId = :homeworkId "
             + "WHERE s.classId = :classId AND s.deleted = 0 AND sub.studentId IS NULL "
@@ -76,10 +85,19 @@ public interface SubmissionDao {
             + "ORDER BY sub.scannedAt DESC")
     List<Student> listLate(long homeworkId, long classId);
 
+    @Query("SELECT * FROM submissions WHERE synced = 0 ORDER BY scannedAt")
+    List<Submission> listUnsynced();
+
     @Query("UPDATE submissions SET synced = 1 WHERE homeworkId = :homeworkId "
             + "AND studentId = :studentId")
     void markSynced(long homeworkId, long studentId);
 
     @Query("DELETE FROM submissions WHERE homeworkId = :homeworkId AND studentId = :studentId")
     void delete(long homeworkId, long studentId);
+
+    @Query("DELETE FROM submissions WHERE homeworkId = :homeworkId")
+    void deleteByHomework(long homeworkId);
+
+    @Query("DELETE FROM submissions WHERE studentId = :studentId")
+    void deleteByStudent(long studentId);
 }
