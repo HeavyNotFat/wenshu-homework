@@ -331,14 +331,14 @@ GET /api/v1/app/latest
 
 ```json
 {
-  "versionCode": 16,
-  "versionName": "2.4",
-  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.4.apk",
-  "notes": "名单页取消平铺状态按钮，改为点击状态图标设置补交、未交、请假。",
-  "size": 78889211
+  "versionCode": 18,
+  "versionName": "2.6",
+  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.6.apk",
+  "notes": "扫码只记录中央取景框中的一张码；「额外批改」支持自定义日期时间；打开应用自动检查并提示更新。",
+  "size": 0
 }
 ```
 
 客户端用设置里的云端基地址拼出这个地址，直接向 `https://wenshu.cqjszx.cn` 查询；
-`versionCode` 大于当前安装包时下载 APK 并调起安装。服务端读取 `api/update.json`，
-APK 放在站点 `download/` 目录下。
+打开应用时自动检查一次，发现 `versionCode` 大于当前安装包就弹出确认框，确认后下载 APK 并调起安装。
+设置页也保留手动检查入口。服务端读取 `api/update.json`，APK 放在站点 `download/` 目录下。

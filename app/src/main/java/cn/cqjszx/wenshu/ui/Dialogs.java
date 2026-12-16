@@ -1,11 +1,14 @@
 package cn.cqjszx.wenshu.ui;
 
 import android.app.Activity;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.format.DateFormat;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -20,13 +23,17 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 import cn.cqjszx.wenshu.R;
 import cn.cqjszx.wenshu.data.entity.SchoolClass;
 import cn.cqjszx.wenshu.data.imports.HomeworkMetaParser;
 import cn.cqjszx.wenshu.databinding.DialogEditTextBinding;
+import cn.cqjszx.wenshu.databinding.DialogExtraGradingBinding;
 import cn.cqjszx.wenshu.databinding.DialogHomeworkBinding;
 
 /** 统一风格的输入/确认对话框。 */
@@ -42,6 +49,10 @@ public final class Dialogs {
 
     public interface HomeworkCallback {
         void onHomework(String title, String subject, int pages);
+    }
+
+    public interface ExtraGradingCallback {
+        void onExtraGrading(long timeMillis, String note);
     }
 
     private Dialogs() {
@@ -300,6 +311,61 @@ public final class Dialogs {
                 }));
         dialog.show();
         titleInput.requestFocus();
+    }
+
+    public static void promptExtraGrading(Activity activity, CharSequence title, String initialNote,
+                                          ExtraGradingCallback callback) {
+        DialogExtraGradingBinding binding = DialogExtraGradingBinding.inflate(
+                LayoutInflater.from(activity));
+        Calendar calendar = Calendar.getInstance();
+        calendar.set(Calendar.SECOND, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
+        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
+        SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.CHINA);
+        Runnable refresh = () -> {
+            binding.dateInput.setText(dateFormat.format(calendar.getTime()));
+            binding.timeInput.setText(timeFormat.format(calendar.getTime()));
+        };
+        refresh.run();
+
+        View.OnClickListener pickDate = v -> new DatePickerDialog(activity,
+                (picker, year, month, day) -> {
+                    calendar.set(Calendar.YEAR, year);
+                    calendar.set(Calendar.MONTH, month);
+                    calendar.set(Calendar.DAY_OF_MONTH, day);
+                    refresh.run();
+                }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)).show();
+        View.OnClickListener pickTime = v -> new TimePickerDialog(activity,
+                (picker, hour, minute) -> {
+                    calendar.set(Calendar.HOUR_OF_DAY, hour);
+                    calendar.set(Calendar.MINUTE, minute);
+                    refresh.run();
+                }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE),
+                DateFormat.is24HourFormat(activity)).show();
+        binding.dateInput.setOnClickListener(pickDate);
+        binding.dateLayout.setOnClickListener(pickDate);
+        binding.timeInput.setOnClickListener(pickTime);
+        binding.timeLayout.setOnClickListener(pickTime);
+        if (!TextUtils.isEmpty(initialNote)) {
+            binding.noteInput.setText(initialNote);
+            binding.noteInput.setSelection(initialNote.length());
+        }
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
+                .setTitle(title)
+                .setView(binding.getRoot())
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_save, null);
+        androidx.appcompat.app.AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(d -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String note = binding.noteInput.getText() == null
+                            ? "" : binding.noteInput.getText().toString().trim();
+                    dialog.dismiss();
+                    callback.onExtraGrading(calendar.getTimeInMillis(), note);
+                }));
+        dialog.show();
     }
 
     public static void confirm(Context context, CharSequence title, CharSequence message,

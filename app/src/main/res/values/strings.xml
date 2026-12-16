@@ -77,7 +77,7 @@
     <string name="nav_classes">班级</string>
     <string name="nav_import">导入</string>
     <string name="nav_cloud">云空间</string>
-    <string name="scan_hint">可同时识别多个二维码</string>
+    <string name="scan_hint">把二维码对准中央取景框，一次识别一个</string>
     <string name="scan_count">%1$d / %2$d</string>
     <string name="scan_waiting">等待识别…</string>
     <string name="scan_success">%s 已交</string>
@@ -299,11 +299,14 @@
     <string name="homework_note_hint">本次内容（可选），如 P110</string>
 
     <string name="homework_stats_title">作业统计</string>
-    <string name="homework_stats_empty">还没有布置，先加一天吧</string>
+    <string name="homework_stats_empty">还没有布置，先额外批改一次吧</string>
     <string name="homework_stats_summary">%1$d 名学生 · %2$d 次布置 · 最近已交 %3$d/%4$d</string>
-    <string name="homework_add_day">加一天</string>
-    <string name="homework_add_day_action">加作业</string>
+    <string name="homework_add_day">额外批改</string>
+    <string name="homework_add_day_action">额外批改</string>
     <string name="homework_add_day_done">已新增一列</string>
+    <string name="extra_grading_date">批改日期</string>
+    <string name="extra_grading_time">批改时间</string>
+    <string name="extra_grading_hint">点击修改；新列按该日期排序并判断补交。</string>
     <string name="homework_rename_item">重命名作业项</string>
     <string name="homework_delete_day">删除这一列</string>
     <string name="homework_delete_day_confirm">删除 %s 这一列及当天的收缴记录？</string>
@@ -359,6 +362,7 @@
     <string name="settings_update_latest">当前已是最新版本</string>
     <string name="settings_update_found">发现新版本 %s</string>
     <string name="settings_update_now">立即更新</string>
+    <string name="settings_update_later">稍后</string>
     <string name="settings_update_downloading">正在下载更新…</string>
     <string name="settings_update_install_hint">请允许安装未知应用，返回后再点一次安装</string>
     <string name="settings_update_failed">检查更新失败：%s</string>

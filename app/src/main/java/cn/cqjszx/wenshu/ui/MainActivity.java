@@ -31,7 +31,9 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
     private ClassAdapter adapter;
     private AppRepository repository;
     private AppPrefs prefs;
+    private UpdateController updates;
     private AlertDialog busyDialog;
+    private boolean autoUpdateChecked;
     private List<ClassSummary> lastClasses = new ArrayList<>();
     private long cloudBadgeAt;
 
@@ -44,6 +46,9 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
         WenShuApp app = WenShuApp.get();
         repository = app.repository();
         prefs = app.prefs();
+        updates = new UpdateController(this, prefs);
+        // 旋转屏幕恢复页面时不再重复检查，重新打开应用才查
+        autoUpdateChecked = savedInstanceState != null;
 
         binding.toolbar.inflateMenu(R.menu.menu_main);
         binding.toolbar.setOnMenuItemClickListener(this::onMenuItemClick);
@@ -81,6 +86,11 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
         binding.bottomHero.setMotionPaused(false);
         refresh();
         cn.cqjszx.wenshu.util.AutoSync.request();
+        updates.onResume();
+        if (!autoUpdateChecked) {
+            autoUpdateChecked = true;
+            updates.checkOnLaunch();
+        }
     }
 
     @Override
@@ -357,6 +367,9 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
     @Override
     protected void onDestroy() {
         BusyDialog.dismiss(busyDialog);
+        if (updates != null) {
+            updates.destroy();
+        }
         super.onDestroy();
     }
 }

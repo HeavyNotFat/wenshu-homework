@@ -357,24 +357,23 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
         scanToday(item);
     }
 
-    /** 卡片上的「加作业」：给这一项新开一列，同一天连点几次就加几列。 */
+    /** 卡片上的「额外批改」：按选定时间给这一项新开一列，同一天连点几次就加几列。 */
     @Override
     public void onAddDay(HomeworkItem item) {
-        Dialogs.promptText(this, getString(R.string.homework_add_day) + " · " + item.title,
-                getString(R.string.homework_note_hint), "", false, note ->
-                        repository.addHomeworkDay(classId, item.title, item.subject, note,
-                                new Callback<Long>() {
-                                    @Override
-                                    public void onSuccess(Long value) {
-                                        toast(getString(R.string.homework_add_day_done));
-                                        refresh();
-                                    }
+        Dialogs.promptExtraGrading(this, getString(R.string.homework_add_day) + " · " + item.title,
+                "", (time, note) -> repository.addHomeworkDay(classId, item.title, item.subject,
+                        note, time, new Callback<Long>() {
+                            @Override
+                            public void onSuccess(Long value) {
+                                toast(getString(R.string.homework_add_day_done));
+                                refresh();
+                            }
 
-                                    @Override
-                                    public void onError(Throwable error) {
-                                        Dialogs.showError(ClassDetailActivity.this, error);
-                                    }
-                                }));
+                            @Override
+                            public void onError(Throwable error) {
+                                Dialogs.showError(ClassDetailActivity.this, error);
+                            }
+                        }));
     }
 
     @Override

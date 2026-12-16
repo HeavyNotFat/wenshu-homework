@@ -443,7 +443,15 @@ public class AppRepository {
      */
     public void addHomeworkDay(long classId, String itemTitle, String subject, String note,
                                Callback<Long> callback) {
-        run(callback, () -> insertDay(classId, itemTitle, subject, note));
+        addHomeworkDay(classId, itemTitle, subject, note, System.currentTimeMillis(), callback);
+    }
+
+    /**
+     * 按指定时间新增一列，用于「额外批改」补录过去的日期或预排之后的时间。
+     */
+    public void addHomeworkDay(long classId, String itemTitle, String subject, String note,
+                               long createdAt, Callback<Long> callback) {
+        run(callback, () -> insertDay(classId, itemTitle, subject, note, createdAt));
     }
 
     /** 扫码前的兜底：今天已经有这一项就复用最近加的那一列，没有才建。 */
@@ -463,9 +471,17 @@ public class AppRepository {
     }
 
     private long insertDay(long classId, String title, String subject, String note) {
+        return insertDay(classId, title, subject, note, System.currentTimeMillis());
+    }
+
+    private long insertDay(long classId, String title, String subject, String note,
+                           long createdAt) {
         long now = System.currentTimeMillis();
         Homework homework = Homework.create(classId, title, subject,
                 note == null || note.trim().isEmpty() ? null : note.trim(), 1, 0L, now);
+        // createdAt 决定列日期与补交判定，updatedAt 必须保持当前时间供云端增量同步
+        homework.createdAt = createdAt > 0 ? createdAt : now;
+        homework.updatedAt = now;
         long id = homeworkDao.insert(homework);
         enqueue(OutboxEntry.TYPE_HOMEWORK, id, "upsert", String.valueOf(classId));
         return id;

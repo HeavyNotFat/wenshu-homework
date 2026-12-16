@@ -32,9 +32,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -50,6 +48,8 @@ import cn.cqjszx.wenshu.databinding.ActivityScanBinding;
 import cn.cqjszx.wenshu.scan.BarcodeAnalyzer;
 import cn.cqjszx.wenshu.scan.ScanOverlayView;
 import cn.cqjszx.wenshu.scan.ScanProcessor;
+import cn.cqjszx.wenshu.scan.ScanTargetGate;
+import cn.cqjszx.wenshu.scan.ScanTargetSelector;
 import cn.cqjszx.wenshu.ui.adapter.RecentScanAdapter;
 import cn.cqjszx.wenshu.util.Callback;
 import cn.cqjszx.wenshu.util.ScanFeedback;
@@ -70,6 +70,7 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
     private ActivityScanBinding binding;
     private AppRepository repository;
     private ScanProcessor processor;
+    private final ScanTargetGate targetGate = new ScanTargetGate();
     private BarcodeAnalyzer analyzer;
     private ScanFeedback feedback;
     private RecentScanAdapter recentAdapter;
@@ -205,6 +206,10 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         }
     }
 
+    /**
+     * 一帧里可能同时看到多张二维码（满版打印页尤其明显），但一次只收中央取景框里
+     * 离中心最近的那一张，并且要连续稳定两帧才落账，避免把旁边同学的码记进去。
+     */
     @Override
     public void onBarcodes(List<BarcodeAnalyzer.Detection> detections, float imageAspect) {
         runOnUiThread(() -> {
@@ -217,14 +222,21 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
                 return;
             }
             List<RectF> boxes = new ArrayList<>(detections.size());
-            Set<String> unique = new HashSet<>();
+            List<ScanTargetSelector.Box> candidates = new ArrayList<>(detections.size());
             for (BarcodeAnalyzer.Detection detection : detections) {
                 boxes.add(detection.box);
-                if (unique.add(detection.rawValue)) {
-                    processor.handle(detection.rawValue, this);
-                }
+                candidates.add(new ScanTargetSelector.Box(detection.box.left, detection.box.top,
+                        detection.box.right, detection.box.bottom));
             }
-            binding.overlay.setDetections(boxes, imageAspect);
+            int target = ScanTargetSelector.select(candidates, imageAspect);
+            binding.overlay.setDetections(boxes, target, imageAspect);
+            if (target < 0) {
+                return;
+            }
+            BarcodeAnalyzer.Detection picked = detections.get(target);
+            if (targetGate.accept(picked.rawValue)) {
+                processor.handle(picked.rawValue, this);
+            }
         });
     }
 

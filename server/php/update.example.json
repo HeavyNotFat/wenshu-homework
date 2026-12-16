@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "2.4",
-  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.4.apk",
-  "notes": "名单页取消平铺状态按钮，改为点击状态图标设置补交、未交、请假。",
+  "versionCode": 18,
+  "versionName": "2.6",
+  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.6.apk",
+  "notes": "扫码只记录中央取景框中的一张码；「额外批改」支持自定义日期时间；打开应用自动检查并提示更新。",
   "size": 0
 }

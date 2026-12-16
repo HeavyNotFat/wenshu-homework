@@ -36,13 +36,14 @@ redis-cli --scan --pattern 'wenshu:*'
 
 ## 应用更新
 
-客户端通过 `GET /api/v1/app/latest` 读取 `api/update.json`，直接连接 `wenshu.cqjszx.cn`。
+客户端通过 `GET /api/v1/app/latest` 读取 `api/update.json`，直接连接 `wenshu.cqjszx.cn`；
+打开应用时会自动检查并弹出更新确认框，设置页也保留手动检查入口。
 APK 放到站点的 `download/` 目录：
 
 ```bash
 SITE=/www/wwwroot/wenshu.cqjszx.cn
 install -d -o www -g www -m 755 $SITE/download
-install -o www -g www -m 644 wenshu-2.4.apk $SITE/download/wenshu-2.4.apk
+install -o www -g www -m 644 wenshu-2.6.apk $SITE/download/wenshu-2.6.apk
 install -o www -g www -m 644 update.json $SITE/api/update.json
 ```
 

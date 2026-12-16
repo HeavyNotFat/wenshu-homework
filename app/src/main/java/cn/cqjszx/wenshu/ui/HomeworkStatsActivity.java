@@ -564,21 +564,20 @@ public class HomeworkStatsActivity extends BaseActivity {
     }
 
     private void addDay() {
-        Dialogs.promptText(this, getString(R.string.homework_add_day),
-                getString(R.string.homework_note_hint), "", false, text ->
-                        repository.addHomeworkDay(classId, itemTitle, null, text,
-                                new Callback<Long>() {
-                                    @Override
-                                    public void onSuccess(Long value) {
-                                        toast(getString(R.string.homework_add_day_done));
-                                        load();
-                                    }
+        Dialogs.promptExtraGrading(this, getString(R.string.homework_add_day),
+                "", (time, note) -> repository.addHomeworkDay(classId, itemTitle, null, note,
+                        time, new Callback<Long>() {
+                            @Override
+                            public void onSuccess(Long value) {
+                                toast(getString(R.string.homework_add_day_done));
+                                load();
+                            }
 
-                                    @Override
-                                    public void onError(Throwable error) {
-                                        Dialogs.showError(HomeworkStatsActivity.this, error);
-                                    }
-                                }));
+                            @Override
+                            public void onError(Throwable error) {
+                                Dialogs.showError(HomeworkStatsActivity.this, error);
+                            }
+                        }));
     }
 
     private void renameItem() {
