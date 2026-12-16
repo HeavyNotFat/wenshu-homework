@@ -331,10 +331,10 @@ GET /api/v1/app/latest
 
 ```json
 {
-  "versionCode": 18,
-  "versionName": "2.6",
-  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.6.apk",
-  "notes": "扫码只记录中央取景框中的一张码；「额外批改」支持自定义日期时间；打开应用自动检查并提示更新。",
+  "versionCode": 19,
+  "versionName": "2.7",
+  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.7.apk",
+  "notes": "扫码只认中心十字下的二维码并清理旧结果，斜扫不再串到旁边同学；「额外批改」支持自定义日期时间；打开应用自动检查并提示更新。",
   "size": 0
 }
 ```

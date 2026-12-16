@@ -32,7 +32,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -57,8 +59,7 @@ import cn.cqjszx.wenshu.util.ScanFeedback;
 /**
  * 连续扫码页：相机预览 + ML Kit 识别 + 去重解密 + 实时计数。
  */
-public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listener,
-        ScanProcessor.Listener {
+public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listener {
 
     public static final String EXTRA_HOMEWORK_ID = "extra_homework_id";
     public static final String EXTRA_CLASS_ID = "extra_class_id";
@@ -71,12 +72,19 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
     private AppRepository repository;
     private ScanProcessor processor;
     private final ScanTargetGate targetGate = new ScanTargetGate();
+    private final Map<String, Student> knownStudents = new HashMap<>();
+    private String activeTargetValue;
     private BarcodeAnalyzer analyzer;
     private ScanFeedback feedback;
     private RecentScanAdapter recentAdapter;
     private ExecutorService cameraExecutor;
     private final Handler overlayHandler = new Handler(Looper.getMainLooper());
-    private final Runnable clearBoxes = () -> binding.overlay.clearDetections();
+    private final Runnable clearTargetState = () -> {
+        activeTargetValue = null;
+        binding.lastScanName.setText(R.string.scan_waiting);
+        binding.lastScanMessage.setText("");
+        binding.overlay.clearDetections();
+    };
     private final Runnable refreshCountsTask = this::refreshCounts;
 
     private ProcessCameraProvider cameraProvider;
@@ -207,8 +215,9 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
     }
 
     /**
-     * 一帧里可能同时看到多张二维码（满版打印页尤其明显），但一次只收中央取景框里
-     * 离中心最近的那一张，并且要连续稳定两帧才落账，避免把旁边同学的码记进去。
+     * 一帧里可能同时看到多张二维码，但只收中心十字准星下的那一个：准星落在哪个码的
+     * 四边形内就认哪个码。斜扫时不能按包围框中心离画面中心最近来选，透视会让旁边同学
+     * 的码更靠近中心；同时要求连续稳定命中，避免路过时误记。
      */
     @Override
     public void onBarcodes(List<BarcodeAnalyzer.Detection> detections, float imageAspect) {
@@ -216,9 +225,9 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
             if (isFinishing() || isDestroyed()) {
                 return;
             }
-            overlayHandler.removeCallbacks(clearBoxes);
+            overlayHandler.removeCallbacks(clearTargetState);
             if (detections.isEmpty()) {
-                overlayHandler.postDelayed(clearBoxes, BOX_LINGER_MS);
+                overlayHandler.postDelayed(clearTargetState, BOX_LINGER_MS);
                 return;
             }
             List<RectF> boxes = new ArrayList<>(detections.size());
@@ -226,24 +235,99 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
             for (BarcodeAnalyzer.Detection detection : detections) {
                 boxes.add(detection.box);
                 candidates.add(new ScanTargetSelector.Box(detection.box.left, detection.box.top,
-                        detection.box.right, detection.box.bottom));
+                        detection.box.right, detection.box.bottom, detection.corners));
             }
-            int target = ScanTargetSelector.select(candidates, imageAspect);
+            int target = ScanTargetSelector.select(candidates);
             binding.overlay.setDetections(boxes, target, imageAspect);
             if (target < 0) {
+                overlayHandler.postDelayed(clearTargetState, BOX_LINGER_MS);
                 return;
             }
             BarcodeAnalyzer.Detection picked = detections.get(target);
-            if (targetGate.accept(picked.rawValue)) {
-                processor.handle(picked.rawValue, this);
+            String targetValue = picked.rawValue;
+            if (!targetValue.equals(activeTargetValue)) {
+                activeTargetValue = targetValue;
+                showWaitingOrKnown(targetValue);
+            }
+            if (targetGate.accept(targetValue)) {
+                processTarget(targetValue);
             }
         });
     }
 
+    /** 目标换人时清掉上一个学生的名字，避免斜扫/等待识别时看到别人的名字。 */
+    private void showWaitingOrKnown(String targetValue) {
+        Student known = knownStudents.get(targetValue);
+        if (known != null) {
+            binding.lastScanName.setText(known.name);
+            binding.lastScanMessage.setText(getString(R.string.scan_duplicate, known.name));
+            return;
+        }
+        binding.lastScanName.setText(R.string.scan_waiting);
+        binding.lastScanMessage.setText("");
+    }
+
+    private void processTarget(final String targetValue) {
+        processor.handle(targetValue, new ScanProcessor.Listener() {
+            @Override
+            public void onRecorded(Student student) {
+                knownStudents.put(targetValue, student);
+                if (isActiveTarget(targetValue)) {
+                    ScanActivity.this.onRecorded(student);
+                } else {
+                    refreshCountsSoon();
+                }
+            }
+
+            @Override
+            public void onAlreadyRecorded(Student student) {
+                knownStudents.put(targetValue, student);
+                if (isActiveTarget(targetValue)) {
+                    ScanActivity.this.onAlreadyRecorded(student);
+                }
+            }
+
+            @Override
+            public void onUnknownStudent(String studentNo) {
+                if (isActiveTarget(targetValue)) {
+                    ScanActivity.this.onUnknownStudent(studentNo);
+                }
+            }
+
+            @Override
+            public void onInvalidQr(InvalidQrException error) {
+                if (isActiveTarget(targetValue)) {
+                    ScanActivity.this.onInvalidQr(error);
+                }
+            }
+
+            @Override
+            public void onIgnored() {
+                if (!isActiveTarget(targetValue)) {
+                    return;
+                }
+                Student known = knownStudents.get(targetValue);
+                if (known != null) {
+                    binding.lastScanName.setText(known.name);
+                    binding.lastScanMessage.setText(getString(R.string.scan_duplicate,
+                            known.name));
+                }
+            }
+        });
+    }
+
+    private boolean isActiveTarget(String targetValue) {
+        return targetValue != null && targetValue.equals(activeTargetValue);
+    }
+
+    private void refreshCountsSoon() {
+        overlayHandler.removeCallbacks(refreshCountsTask);
+        overlayHandler.postDelayed(refreshCountsTask, 250);
+    }
+
     // ------------------------------------------------------------------ 识别结果
 
-    @Override
-    public void onRecorded(Student student) {
+    private void onRecorded(Student student) {
         if (isFinishing() || isDestroyed()) {
             return;
         }
@@ -253,12 +337,10 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         binding.overlay.flash(true);
         feedback.success();
         recentAdapter.push(new RecentScanAdapter.Entry(student.name, System.currentTimeMillis()));
-        overlayHandler.removeCallbacks(refreshCountsTask);
-        overlayHandler.postDelayed(refreshCountsTask, 250);
+        refreshCountsSoon();
     }
 
-    @Override
-    public void onAlreadyRecorded(Student student) {
+    private void onAlreadyRecorded(Student student) {
         if (isFinishing() || isDestroyed()) {
             return;
         }
@@ -282,8 +364,7 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
                 .start();
     }
 
-    @Override
-    public void onUnknownStudent(String studentNo) {
+    private void onUnknownStudent(String studentNo) {
         if (isFinishing() || isDestroyed()) {
             return;
         }
@@ -293,8 +374,7 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         feedback.error();
     }
 
-    @Override
-    public void onInvalidQr(InvalidQrException error) {
+    private void onInvalidQr(InvalidQrException error) {
         if (isFinishing() || isDestroyed()) {
             return;
         }
@@ -302,11 +382,6 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         binding.lastScanMessage.setText(error.getMessage());
         binding.overlay.flash(false);
         feedback.error();
-    }
-
-    @Override
-    public void onIgnored() {
-        // 去重窗口内的重复帧，静默处理
     }
 
     private void refreshCounts() {
@@ -403,7 +478,7 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
 
     @Override
     protected void onDestroy() {
-        overlayHandler.removeCallbacks(clearBoxes);
+        overlayHandler.removeCallbacks(clearTargetState);
         overlayHandler.removeCallbacks(refreshCountsTask);
         if (analyzer != null) {
             analyzer.close();

@@ -1,19 +1,22 @@
 package cn.cqjszx.wenshu.scan;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
 
-/** 中心取景框选码：一帧多码时只认框内离中心最近的那一个。 */
+/** 中心准星选码：只有画面中心点落在其内部的二维码才算目标。 */
 public class ScanTargetSelectorTest {
 
     private static ScanTargetSelector.Box box(float left, float top, float right, float bottom) {
         return new ScanTargetSelector.Box(left, top, right, bottom);
+    }
+
+    private static ScanTargetSelector.Box box(float left, float top, float right, float bottom,
+                                              float[] corners) {
+        return new ScanTargetSelector.Box(left, top, right, bottom, corners);
     }
 
     private static ScanTargetSelector.Box square(float cx, float cy, float size) {
@@ -22,58 +25,52 @@ public class ScanTargetSelectorTest {
 
     @Test
     public void emptyListHasNoTarget() {
-        assertEquals(-1, ScanTargetSelector.select(Collections.emptyList(), 9f / 16f));
-        assertEquals(-1, ScanTargetSelector.select(null, 9f / 16f));
+        assertEquals(-1, ScanTargetSelector.select(Collections.emptyList()));
+        assertEquals(-1, ScanTargetSelector.select(null));
     }
 
     @Test
-    public void picksCodeClosestToCenter() {
-        float aspect = 9f / 16f;
-        int index = ScanTargetSelector.select(Arrays.asList(
-                square(0.20f, 0.50f, 0.08f),
-                square(0.55f, 0.50f, 0.08f),
-                square(0.50f, 0.60f, 0.08f)), aspect);
-        assertEquals(1, index);
+    public void selectsCodeContainingCenterEvenIfOtherBoxCenterIsCloser() {
+        // A 覆盖中心，但包围框中心在 0.41；B 更靠近中心却不覆盖中心。
+        ScanTargetSelector.Box covering = box(0.30f, 0.45f, 0.52f, 0.55f);
+        ScanTargetSelector.Box closerCenter = box(0.51f, 0.49f, 0.53f, 0.51f);
+        assertEquals(0, ScanTargetSelector.select(Arrays.asList(covering, closerCenter)));
     }
 
     @Test
-    public void codeOutsideCenterFrameIsIgnored() {
-        float aspect = 9f / 16f;
-        // 中心框半宽 0.25；这个码中心 x=0.85，不在框内
+    public void noCodeUnderCenterHasNoTarget() {
         assertEquals(-1, ScanTargetSelector.select(
-                Collections.singletonList(square(0.85f, 0.50f, 0.08f)), aspect));
-    }
-
-    @Test
-    public void centerFrameUsesSquareGeometry() {
-        float aspect = 9f / 16f;
-        // 同一行上，框的纵向范围是 0.5 ± 0.25 * aspect ≈ 0.36..0.64
+                Collections.singletonList(square(0.25f, 0.25f, 0.2f))));
+        // 即使只有一个码、而且离中心不远，也不盲选
         assertEquals(-1, ScanTargetSelector.select(
-                Collections.singletonList(square(0.5f, 0.80f, 0.06f)), aspect));
-        assertEquals(0, ScanTargetSelector.select(
-                Collections.singletonList(square(0.5f, 0.60f, 0.06f)), aspect));
+                Collections.singletonList(square(0.62f, 0.50f, 0.06f))));
     }
 
     @Test
-    public void equidistantCodesPreferLargerOne() {
-        float aspect = 9f / 16f;
-        int index = ScanTargetSelector.select(Arrays.asList(
-                square(0.45f, 0.50f, 0.04f),
-                square(0.55f, 0.50f, 0.10f)), aspect);
-        assertEquals(1, index);
+    public void cornersWinOverBoundingBox() {
+        // 菱形四角：包围框覆盖中心，但四边形本身不覆盖中心
+        float[] diamond = {0.40f, 0.25f, 0.55f, 0.40f, 0.40f, 0.55f, 0.25f, 0.40f};
+        assertEquals(-1, ScanTargetSelector.select(Collections.singletonList(
+                box(0.25f, 0.25f, 0.55f, 0.55f, diamond))));
     }
 
     @Test
-    public void invalidAspectHasNoTarget() {
-        assertEquals(-1, ScanTargetSelector.select(
-                Collections.singletonList(square(0.5f, 0.5f, 0.1f)), 0f));
+    public void perspectiveQuadContainingCenterIsSelected() {
+        float[] trapezoid = {0.42f, 0.42f, 0.58f, 0.42f, 0.60f, 0.58f, 0.30f, 0.58f};
+        assertEquals(0, ScanTargetSelector.select(Collections.singletonList(
+                box(0.30f, 0.42f, 0.60f, 0.58f, trapezoid))));
     }
 
     @Test
-    public void frameBoundariesAreInclusive() {
-        assertTrue(ScanTargetSelector.select(
-                Collections.singletonList(square(0.25f, 0.5f, 0.04f)), 9f / 16f) == 0);
-        assertFalse(ScanTargetSelector.select(
-                Collections.singletonList(square(0.249f, 0.5f, 0.04f)), 9f / 16f) >= 0);
+    public void overlappingCodesPreferLargerOne() {
+        ScanTargetSelector.Box small = box(0.40f, 0.40f, 0.60f, 0.60f);
+        ScanTargetSelector.Box large = box(0.20f, 0.20f, 0.80f, 0.80f);
+        assertEquals(1, ScanTargetSelector.select(Arrays.asList(small, large)));
+    }
+
+    @Test
+    public void malformedCornersFallBackToBoundingBox() {
+        assertEquals(0, ScanTargetSelector.select(Collections.singletonList(
+                box(0.40f, 0.40f, 0.60f, 0.60f, new float[]{0.1f, 0.2f, 0.3f}))));
     }
 }

@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 扫码覆盖层：画中央取景框，只给框内选中的二维码加亮，其余检测框压暗。
+ * 扫码覆盖层：画中心十字准星，只给准星下的目标二维码加亮，其余检测框压暗。
  *
  * <p>框的位置来自 ML Kit 的归一化坐标，经 {@link ScanBoxMapper} 映射到
  * PreviewView 的 FILL_CENTER 显示区域；识别成功/失败时目标框闪一下。
@@ -67,7 +67,8 @@ public final class ScanOverlayView extends View {
         bracketPaint.setColor(BOX_COLOR);
 
         guidePaint.setStyle(Paint.Style.STROKE);
-        guidePaint.setStrokeWidth(1.6f * density);
+        guidePaint.setStrokeWidth(2.2f * density);
+        guidePaint.setStrokeCap(Paint.Cap.ROUND);
         guidePaint.setColor(GUIDE_COLOR);
     }
 
@@ -125,7 +126,7 @@ public final class ScanOverlayView extends View {
         long now = System.currentTimeMillis();
         boolean flashing = now < flashUntil;
         float flashAlpha = flashing ? Math.min(1f, (flashUntil - now) / 420f) : 0f;
-        drawTargetGuide(canvas);
+        drawReticle(canvas);
         for (int i = 0; i < displayBoxes.size(); i++) {
             RectF box = displayBoxes.get(i);
             boolean target = i == targetIndex;
@@ -147,18 +148,19 @@ public final class ScanOverlayView extends View {
         }
     }
 
-    /** 中央取景框与 {@link ScanTargetSelector} 使用同一套归一化几何。 */
-    private void drawTargetGuide(Canvas canvas) {
+    /** 中心十字准星：中心的空隙不遮住二维码，准星下的码才会被选中。 */
+    private void drawReticle(Canvas canvas) {
         if (getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
-        float halfX = ScanTargetSelector.TARGET_SIZE / 2f;
-        float halfY = ScanTargetSelector.TARGET_SIZE * imageAspect / 2f;
-        ScanBoxMapper.map(0.5f - halfX, 0.5f - halfY, 0.5f + halfX, 0.5f + halfY,
-                imageAspect, getWidth(), getHeight(), mapped);
-        RectF guide = new RectF(mapped[0], mapped[1], mapped[2], mapped[3]);
-        float radius = cornerRadius * 1.4f;
-        canvas.drawRoundRect(guide, radius, radius, guidePaint);
+        float cx = getWidth() / 2f;
+        float cy = getHeight() / 2f;
+        float gap = 7f * density;
+        float arm = 22f * density;
+        canvas.drawLine(cx - arm, cy, cx - gap, cy, guidePaint);
+        canvas.drawLine(cx + gap, cy, cx + arm, cy, guidePaint);
+        canvas.drawLine(cx, cy - arm, cx, cy - gap, guidePaint);
+        canvas.drawLine(cx, cy + gap, cx, cy + arm, guidePaint);
     }
 
     private void drawBrackets(Canvas canvas, RectF box, int color, int alpha) {
