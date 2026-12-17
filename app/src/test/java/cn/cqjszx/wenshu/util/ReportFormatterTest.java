@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import cn.cqjszx.wenshu.data.entity.Student;
@@ -48,30 +47,6 @@ public class ReportFormatterTest {
     public void nullHomeworkTitleFallsBack() {
         String text = ReportFormatter.buildUnsubmittedText("12班", "", sample());
         assertTrue(text.contains("本次作业"));
-    }
-
-    @Test
-    public void csvHasBomHeaderAndRows() {
-        String csv = ReportFormatter.buildCsv(sample());
-        assertTrue("Excel 打开中文需要 BOM", csv.startsWith("\uFEFF"));
-        assertTrue(csv.contains("序号,学号,姓名"));
-        assertTrue(csv.contains("1,03,王小明"));
-        assertTrue(csv.contains("2,07,李四"));
-        assertEquals(3, csv.split("\n").length);
-    }
-
-    @Test
-    public void csvEscapesSpecialCharacters() {
-        List<Student> students = Arrays.asList(student(1, "001", "张,三"),
-                student(2, "002", "李\"四"));
-        String csv = ReportFormatter.buildCsv(students);
-        assertTrue(csv.contains("\"张,三\""));
-        assertTrue(csv.contains("\"李\"\"四\""));
-    }
-
-    @Test
-    public void plainNamesJoinWithChineseComma() {
-        assertEquals("王小明、李四", ReportFormatter.buildPlainNames(sample()));
     }
 
     @Test

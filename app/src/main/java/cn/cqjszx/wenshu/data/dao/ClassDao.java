@@ -35,9 +35,6 @@ public interface ClassDao {
     @Query("SELECT * FROM classes ORDER BY createdAt DESC")
     List<SchoolClass> listAll();
 
-    @Query("SELECT * FROM classes WHERE updatedAt > :since ORDER BY updatedAt")
-    List<SchoolClass> changedSince(long since);
-
     /** 尚未分配远程 ID 的记录，同步前补发件箱用。 */
     @Query("SELECT * FROM classes WHERE remoteId IS NULL AND deleted = 0")
     List<SchoolClass> missingRemoteId();

@@ -378,14 +378,6 @@ public final class Dialogs {
                 .show();
     }
 
-    public static void alert(Context context, CharSequence title, CharSequence message) {
-        new MaterialAlertDialogBuilder(context)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton(R.string.action_confirm, null)
-                .show();
-    }
-
     public static void showError(@NonNull Activity activity, Throwable error) {
         String message = error == null || error.getMessage() == null
                 ? activity.getString(R.string.error_title)

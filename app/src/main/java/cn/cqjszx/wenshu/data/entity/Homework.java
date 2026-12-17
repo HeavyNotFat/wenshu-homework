@@ -55,12 +55,7 @@ public class Homework {
     }
 
     public static Homework create(long classId, String title, String subject, long dueAt, long now) {
-        return create(classId, title, subject, 1, dueAt, now);
-    }
-
-    public static Homework create(long classId, String title, String subject, int pages,
-                                  long dueAt, long now) {
-        return create(classId, title, subject, null, pages, dueAt, now);
+        return create(classId, title, subject, null, 1, dueAt, now);
     }
 
     public static Homework create(long classId, String title, String subject, String note,

@@ -39,13 +39,4 @@ public class HomeworkItem {
     public int dayCount() {
         return days.size();
     }
-
-    /** 所有列里最好的完成度，用于卡片上的进度条。 */
-    public int bestSubmitted() {
-        int best = 0;
-        for (HomeworkSummary day : days) {
-            best = Math.max(best, day.submittedCount);
-        }
-        return best;
-    }
 }

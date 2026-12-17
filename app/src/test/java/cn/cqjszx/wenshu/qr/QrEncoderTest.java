@@ -14,9 +14,21 @@ public class QrEncoderTest {
     public void buildsSquareMatrixWithDarkModules() {
         QrEncoder.Matrix matrix = QrEncoder.build("WS1-test-payload-0123456789");
         assertTrue("二维码边长应在 21~57 模块之间", matrix.size() >= 21 && matrix.size() <= 57);
-        int dark = matrix.darkCount();
+        int dark = darkCount(matrix);
         assertTrue("应有黑色模块", dark > 0);
         assertTrue("不应全黑", dark < matrix.size() * matrix.size());
+    }
+
+    private static int darkCount(QrEncoder.Matrix matrix) {
+        int count = 0;
+        for (int y = 0; y < matrix.size(); y++) {
+            for (int x = 0; x < matrix.size(); x++) {
+                if (matrix.isDark(x, y)) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     @Test
@@ -36,7 +48,7 @@ public class QrEncoderTest {
     public void chineseContentIsEncoded() {
         QrEncoder.Matrix matrix = QrEncoder.build("文枢测试内容");
         assertTrue(matrix.size() >= 21);
-        assertTrue(matrix.darkCount() > 0);
+        assertTrue(darkCount(matrix) > 0);
     }
 
     @Test
@@ -56,13 +68,5 @@ public class QrEncoderTest {
         assertTrue(!matrix.isDark(0, -1));
         assertTrue(!matrix.isDark(matrix.size(), 0));
         assertNotEquals(0, matrix.size());
-    }
-
-    @Test
-    public void bestModuleSizeKeepsQuietZoneInsideAvailableSpace() {
-        assertEquals(10, QrEncoder.bestModuleSize(370, 33, 2));
-        assertEquals(1, QrEncoder.bestModuleSize(4, 33, 2));
-        int module = QrEncoder.bestModuleSize(531, 37, 2);
-        assertTrue((37 + 4) * module <= 531);
     }
 }

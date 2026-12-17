@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">作业统计</string>
-    <string name="app_tagline">作业收缴与统计</string>
 
     <string name="nav_back">返回</string>
-    <string name="action_add">新增</string>
     <string name="action_save">保存</string>
     <string name="action_cancel">取消</string>
     <string name="action_delete">删除</string>
@@ -12,17 +10,10 @@
     <string name="action_confirm">确定</string>
     <string name="action_close">关闭</string>
     <string name="action_more">更多</string>
-    <string name="action_refresh">刷新</string>
-    <string name="action_copy">复制</string>
-    <string name="action_share">分享</string>
-    <string name="action_print">打印</string>
-    <string name="action_retry">重试</string>
     <string name="tab_prev">上一页</string>
     <string name="tab_next">下一页</string>
 
-    <string name="main_title">班级</string>
     <string name="main_empty_title">还没有班级</string>
-    <string name="main_empty_desc">新建班级或导入 Excel</string>
     <string name="main_create_class">新建班级</string>
     <string name="main_import_excel">导入名单</string>
     <string name="main_settings">设置</string>
@@ -33,20 +24,13 @@
     <string name="metric_pending">待同步</string>
 
     <string name="class_detail_title">班级</string>
-    <string name="class_detail_students">学生</string>
-    <string name="class_detail_homeworks">作业项</string>
     <string name="class_detail_no_homework">还没有作业项</string>
-    <string name="class_detail_no_homework_desc">建一个作业项（如「数学大本」），之后每天按日期加一列。</string>
-    <string name="class_detail_new_homework">新建作业项</string>
-    <string name="class_detail_student_count">%d 名学生</string>
     <string name="class_detail_stats">%1$d 人 · %2$d 个作业项</string>
     <string name="class_detail_qr_sheet">二维码打印</string>
     <string name="class_detail_manage_students">学生名单</string>
 
     <string name="homework_status">已交 %1$d / %2$d</string>
     <string name="homework_scan">开始扫码</string>
-    <string name="homework_report">未交名单</string>
-    <string name="homework_done_all">全部交齐</string>
 
     <string name="students_title">学生名单</string>
     <string name="students_empty">暂无学生</string>
@@ -58,7 +42,6 @@
     <string name="student_delete_confirm">确定删除学生“%s”？</string>
     <string name="student_no_required">学号不能为空</string>
     <string name="student_name_required">姓名不能为空</string>
-    <string name="student_duplicate">学号 %s 已存在</string>
 
     <string name="scan_title">扫码收缴</string>
     <string name="class_import">导入学生</string>
@@ -94,8 +77,6 @@
     <string name="scan_view_report">查看未交名单</string>
     <string name="scan_camera_permission">需要相机权限才能扫码</string>
     <string name="scan_camera_error">相机启动失败：%s</string>
-    <string name="scan_recent">最近识别</string>
-    <string name="scan_empty_recent">识别成功的学生会出现在这里</string>
     <string name="scan_all_done">全员已交，收工！</string>
     <string name="scan_summary">已交 %1$d · 未交 %2$d</string>
 
@@ -105,10 +86,6 @@
     <string name="report_share">分享名单</string>
     <string name="report_export">导出 Excel</string>
     <string name="report_exporting">正在生成 Excel…</string>
-    <string name="report_copied">名单已复制</string>
-    <string name="report_template_head">【%1$s】未交作业名单（共 %2$d 人）</string>
-    <string name="report_template_line">%1$d. %2$s（%3$s）</string>
-    <string name="report_export_done">已导出：%s</string>
     <string name="report_tab_unsubmitted">未交</string>
     <string name="report_tab_submitted">已交</string>
     <string name="report_tab_leave">请假</string>
@@ -131,7 +108,6 @@
     <string name="export_sync_hint">登录后可同步到云存储</string>
     <string name="export_finish">完成</string>
     <string name="export_failed">导出失败</string>
-    <string name="settings_pending_exports">待上传报表 %d</string>
 
     <string name="qr_title">二维码打印</string>
     <string name="qr_layout">排版</string>
@@ -149,22 +125,13 @@
     <string name="settings_title">设置</string>
     <string name="settings_server">服务器</string>
     <string name="settings_server_url">云端地址</string>
-    <string name="settings_server_url_hint">https://wenshu.cqjszx.cn</string>
-    <string name="settings_account">账号</string>
-    <string name="settings_account_hint">账号（手机号/工号）</string>
-    <string name="settings_password">密码</string>
-    <string name="settings_password_hint">密码</string>
-    <string name="settings_login">登录并同步</string>
     <string name="settings_logout">退出登录</string>
     <string name="settings_sync_now">立即同步</string>
     <string name="settings_auto_sync">自动同步（推荐）</string>
     <string name="settings_wifi_only">仅 Wi-Fi 下自动同步</string>
     <string name="settings_security">安全</string>
     <string name="settings_secret">二维码密钥</string>
-    <string name="settings_secret_hint">留空使用内置密钥</string>
-    <string name="settings_secret_desc">同一学校/班级的生成端与扫描端必须使用相同密钥；修改后旧二维码将失效。</string>
     <string name="settings_device">设备名</string>
-    <string name="settings_device_hint">如：12班讲台平板</string>
     <string name="settings_display">显示</string>
     <string name="settings_reduce_transparency">减少透明效果</string>
     <string name="settings_theme">主题</string>
@@ -176,10 +143,8 @@
     <string name="theme_mint">薄荷</string>
     <string name="theme_sunset">日落</string>
     <string name="theme_slate">石墨</string>
-    <string name="theme_choose">选择主题</string>
     <string name="server_docs_title">服务器开发文档</string>
     <string name="settings_server_docs">服务器开发文档</string>
-    <string name="settings_account_title">账号</string>
     <string name="settings_login_phone">手机号登录</string>
     <string name="settings_switch_account">切换账号</string>
 
@@ -193,8 +158,6 @@
     <string name="auth_login">登录 / 注册</string>
     <string name="auth_one_click">本机号码一键登录</string>
     <string name="auth_or">或</string>
-    <string name="auth_agreement">我已阅读并同意《用户协议》和《隐私政策》</string>
-    <string name="auth_agreement_required">请先阅读并同意协议</string>
     <string name="auth_phone_invalid">请输入正确的手机号</string>
     <string name="auth_code_invalid">请输入 6 位验证码</string>
     <string name="auth_skip">暂不登录，先使用</string>
@@ -203,9 +166,7 @@
     <string name="auth_carrier_failed">一键登录失败：%s</string>
     <string name="auth_network_error">网络异常，请稍后重试</string>
     <string name="settings_issuer">机构标识</string>
-    <string name="settings_about_desc">二维码内容使用 AES-256-GCM 加密；同步到云端的载荷同样加密，服务端需使用同一共享口令解密。接口约定见项目 docs/API.md。</string>
     <string name="settings_version">版本 %s</string>
-    <string name="settings_saved">设置已保存</string>
     <string name="settings_sync_status">上次同步：%s</string>
     <string name="settings_never_synced">尚未同步</string>
     <string name="settings_pending">待同步 %d 条</string>
@@ -214,16 +175,12 @@
     <string name="sync_success">同步完成：上传 %1$d 条，下载 %2$d 条</string>
     <string name="sync_failed">同步失败：%s</string>
     <string name="sync_need_login">请先在设置中登录</string>
-    <string name="sync_offline">网络不可用</string>
 
     <string name="import_title">导入学生名单</string>
-    <string name="import_pick_file">选择 .xlsx 文件</string>
     <string name="import_parsing">正在解析…</string>
     <string name="import_result">已导入 %1$d 名，更新 %2$d 名，移除 %3$d 名（跳过 %4$d 条）</string>
     <string name="import_failed">解析失败：%s</string>
-    <string name="import_no_data">未在表格中找到“学号”“姓名”列</string>
     <string name="import_choose_class">导入到班级</string>
-    <string name="import_preview">预览</string>
 
     <string name="class_new_title">新建班级</string>
     <string name="class_edit_title">编辑班级</string>
@@ -246,12 +203,10 @@
     <string name="subject_export_required">请选择学科</string>
     <string name="subject_export_empty">该范围内没有可导出的作业</string>
     <string name="subject_export_done">已导出：%1$s</string>
-    <string name="homework_delete_confirm">删除作业“%s”及收缴记录？</string>
 
     <string name="error_generic">操作失败：%s</string>
     <string name="error_title">出错了</string>
     <string name="grade_hint">年级（可选），如：初二</string>
-    <string name="error_no_camera">未找到可用的摄像头</string>
     <string name="saved">已保存</string>
     <string name="deleted">已删除</string>
     <string name="loading">加载中…</string>
@@ -284,8 +239,6 @@
     <string name="cloud_login_required">登录后可查看云存储空间</string>
     <string name="cloud_login_hint">登录同一个手机号即可和电脑端共用云存储空间</string>
     <string name="cloud_auto_upload">导出后自动上传云存储</string>
-    <string name="cloud_auto_upload_hint">关闭后仍可在导出完成页手动上传</string>
-    <string name="cloud_uploading_silent">正在上传到云存储…</string>
 
     <string name="homework_scan_short">扫码</string>
     <string name="homework_stats_short">统计</string>
@@ -296,7 +249,6 @@
     <string name="homework_item_exists">已经有一个叫「%s」的作业项</string>
     <string name="homework_days_count">%d 次布置</string>
     <string name="homework_latest_day">最近 %s</string>
-    <string name="homework_note_prefix">内容：%s</string>
     <string name="homework_late_count">补交 %d</string>
     <string name="homework_note_hint">本次内容（可选），如 P110</string>
 
@@ -335,7 +287,6 @@
     <string name="homework_export_all_months">全部月份</string>
     <string name="homework_export_none">该范围内没有可导出的记录</string>
 
-    <string name="status_on_time">交</string>
     <string name="status_late">补交</string>
     <string name="status_missing">未交</string>
     <string name="status_leave">请假</string>
@@ -349,14 +300,12 @@
     <string name="manual_hint">学号 / 姓名 / 拼音 / 首字母</string>
     <string name="manual_no_match">没有匹配的学生</string>
     <string name="manual_status">%1$s · 已交 %2$d/%3$d</string>
-    <string name="manual_exact_hint">回车直接记最匹配的那位</string>
     <string name="manual_recorded">%s 已记录</string>
     <string name="manual_already">%s 本次已记录</string>
     <string name="scan_manual">手输</string>
     <string name="student_no_index">序号</string>
     <string name="action_scan_shortcut">去扫码</string>
     <string name="action_unsubmitted_list">未交名单</string>
-    <string name="homework_item_required">先新建一个作业项</string>
 
     <string name="settings_about">关于与更新</string>
     <string name="settings_check_update">检查更新</string>
@@ -368,7 +317,6 @@
     <string name="settings_update_downloading">正在下载更新…</string>
     <string name="settings_update_install_hint">请允许安装未知应用，返回后再点一次安装</string>
     <string name="settings_update_failed">检查更新失败：%s</string>
-    <string name="settings_update_no_apk">最新版本没有可用的 APK</string>
     <string name="settings_update_size">文件大小：%s</string>
     <string name="settings_update_notes_empty">包含稳定性改进与体验优化。</string>
 </resources>

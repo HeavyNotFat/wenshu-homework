@@ -1,6 +1,5 @@
 package cn.cqjszx.wenshu.qr;
 
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -38,17 +37,6 @@ public final class QrEncoder {
 
         public boolean isDark(int x, int y) {
             return x >= 0 && y >= 0 && x < size && y < size && cells[y * size + x];
-        }
-
-        /** 用于单元测试：统计黑块数量，能间接反映编码是否成功。 */
-        public int darkCount() {
-            int count = 0;
-            for (boolean cell : cells) {
-                if (cell) {
-                    count++;
-                }
-            }
-            return count;
         }
     }
 
@@ -101,23 +89,5 @@ public final class QrEncoder {
             }
         }
         return sizePx;
-    }
-
-    /** 生成独立 Bitmap，供预览与「导出单张二维码」使用。 */
-    public static Bitmap toBitmap(Matrix matrix, int sizePx, int quietZone) {
-        int totalModules = matrix.size() + quietZone * 2;
-        float modulePx = Math.max(1, sizePx / (float) totalModules);
-        Bitmap bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(Color.WHITE);
-        float offset = (sizePx - totalModules * modulePx) / 2f;
-        drawToCanvas(canvas, matrix, offset, offset, modulePx, quietZone);
-        return bitmap;
-    }
-
-    /** 在给定边长内能取到的最大整数模块尺寸。 */
-    public static int bestModuleSize(int availablePx, int modules, int quietZone) {
-        int totalModules = modules + quietZone * 2;
-        return Math.max(1, availablePx / Math.max(1, totalModules));
     }
 }

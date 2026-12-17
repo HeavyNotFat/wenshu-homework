@@ -79,36 +79,6 @@ public class SyncEngine {
         return running;
     }
 
-    public void login(String account, String password, Callback<String> callback) {
-        executors.light(() -> {
-            try {
-                ApiClient client = new ApiClient(prefs.getBaseUrl(), "", prefs.getDeviceId(),
-                        prefs.getSecret());
-                JSONObject response = client.login(account, password, prefs.getDeviceName());
-                String token = response.optString("token", "");
-                if (token.isEmpty()) {
-                    throw new SyncException("服务器未返回登录令牌");
-                }
-                JSONObject teacher = response.optJSONObject("teacher");
-                String displayName = teacher != null ? teacher.optString("name", "") : "";
-                prefs.setToken(token);
-                prefs.setAccount(account);
-                prefs.setDisplayName(displayName);
-                String finalName = displayName;
-                executors.main(() -> callback.onSuccess(finalName));
-            } catch (Throwable error) {
-                executors.main(() -> callback.onError(error));
-            }
-        });
-    }
-
-    public void logout() {
-        prefs.setToken("");
-        prefs.setAccount("");
-        prefs.setDisplayName("");
-        prefs.setLastSyncAt(0L);
-    }
-
     public void sync(Callback<SyncResult> callback) {
         if (running) {
             executors.main(() -> callback.onError(new SyncException("同步正在进行中")));
@@ -153,8 +123,6 @@ public class SyncEngine {
         prefs.setLastSyncAt(cursor == 0 ? System.currentTimeMillis() : cursor);
         return result;
     }
-
-    // ------------------------------------------------------------------ push
 
     /**
      * 按依赖顺序分批推送。学生/作业/收缴记录要等父级拿到 remoteId 才能上报，
@@ -513,8 +481,6 @@ public class SyncEngine {
         }
     }
 
-    // ------------------------------------------------------------------ pull
-
     private int applyPull(JSONObject response) {
         if (response == null) {
             return 0;
@@ -726,8 +692,6 @@ public class SyncEngine {
         return count;
     }
 
-    // ------------------------------------------------------------------ 工具
-
     private String clientId(long localId) {
         return prefs.getDeviceId() + ":" + localId;
     }
@@ -798,23 +762,4 @@ public class SyncEngine {
         });
     }
 
-    public Map<String, Integer> debugOutboxCounts() {
-        Map<String, Integer> map = new HashMap<>();
-        String[] types = {OutboxEntry.TYPE_CLASS, OutboxEntry.TYPE_STUDENT,
-                OutboxEntry.TYPE_HOMEWORK, OutboxEntry.TYPE_SUBMISSION};
-        for (String type : types) {
-            map.put(type, 0);
-        }
-        map.put(OutboxEntry.TYPE_CLASS, db.outboxDao().countByType(OutboxEntry.TYPE_CLASS));
-        for (SchoolClass schoolClass : db.classDao().listAll()) {
-            if (!classStore.exists(schoolClass.id)) {
-                continue;
-            }
-            AppDatabase classDb = classStore.open(schoolClass.id);
-            for (String type : types) {
-                map.put(type, map.get(type) + classDb.outboxDao().countByType(type));
-            }
-        }
-        return map;
-    }
 }

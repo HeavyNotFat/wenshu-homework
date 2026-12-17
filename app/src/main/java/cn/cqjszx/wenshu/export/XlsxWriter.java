@@ -20,8 +20,6 @@ public final class XlsxWriter {
     public enum Style {
         /** 正文。 */
         NORMAL(0),
-        /** 加粗标签。 */
-        BOLD(1),
         /** 表头：加粗 + 浅蓝底 + 下边框。 */
         HEADER(2),
         /** 已交状态：绿色加粗居中。 */
@@ -52,10 +50,6 @@ public final class XlsxWriter {
 
         public static Cell of(String text) {
             return new Cell(text, Style.NORMAL);
-        }
-
-        public static Cell bold(String text) {
-            return new Cell(text, Style.BOLD);
         }
 
         public static Cell header(String text) {

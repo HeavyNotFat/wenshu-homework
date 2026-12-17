@@ -68,8 +68,4 @@ public class Submission {
         s.scanDevice = device;
         return s;
     }
-
-    public boolean isLate() {
-        return status == STATUS_LATE;
-    }
 }

@@ -22,15 +22,13 @@ public class QrCryptoTest {
     }
 
     @Test
-    public void roundTripKeepsStudentNoAndTimestamp() throws Exception {
+    public void roundTripKeepsStudentNo() throws Exception {
         String payload = crypto.encrypt("20231201", 1_700_000_000L);
         assertNotEquals("20231201", payload);
         assertFalse("二维码不能包含明文学号", payload.contains("20231201"));
 
         QrPayload decoded = crypto.decrypt(payload);
         assertEquals("20231201", decoded.getStudentNo());
-        assertEquals(1_700_000_000L, decoded.getIssuedAtEpochSecond());
-        assertEquals("CQJSZX", decoded.getIssuer());
     }
 
     @Test
@@ -40,7 +38,6 @@ public class QrCryptoTest {
         QrPayload decoded = crypto.decrypt(payload);
         assertEquals("20231201", decoded.getStudentNo());
         assertEquals(classCode, decoded.getClassCode());
-        assertEquals("新版不携带生成时间", 0L, decoded.getIssuedAtEpochSecond());
     }
 
     @Test
@@ -161,15 +158,6 @@ public class QrCryptoTest {
     public void newlineFromScannerIsTrimmed() throws Exception {
         String payload = crypto.encrypt("06", 1_700_000_000L);
         assertEquals("06", crypto.decrypt(payload + "\r\n").getStudentNo());
-    }
-
-    @Test
-    public void issuerAndSecretAreBindToKeyFingerprint() {
-        String fingerprint = crypto.keyFingerprint();
-        assertEquals(8, fingerprint.length());
-        QrCrypto same = new QrCrypto("", "CQJSZX");
-        assertEquals(fingerprint, same.keyFingerprint());
-        assertNotEquals(fingerprint, new QrCrypto("x", "CQJSZX").keyFingerprint());
     }
 
     @Test

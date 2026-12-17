@@ -288,8 +288,6 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
         });
     }
 
-    // ------------------------------------------------------------------ 导入
-
     private void startImport(View anchor) {
         if (lastClasses.isEmpty()) {
             repository.listClassSummaries(
@@ -337,8 +335,6 @@ public class MainActivity extends BaseActivity implements ClassAdapter.Listener 
         intent.putExtra(ImportActivity.EXTRA_CLASS_NAME, className);
         startActivity(intent);
     }
-
-    // ------------------------------------------------------------------ 同步
 
     private void startSync() {
         if (!prefs.isLoggedIn()) {

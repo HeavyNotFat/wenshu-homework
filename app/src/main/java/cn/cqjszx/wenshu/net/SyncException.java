@@ -19,10 +19,6 @@ public class SyncException extends Exception {
         this.httpStatus = 0;
     }
 
-    public int getHttpStatus() {
-        return httpStatus;
-    }
-
     public boolean isAuthFailure() {
         return httpStatus == 401 || httpStatus == 403;
     }

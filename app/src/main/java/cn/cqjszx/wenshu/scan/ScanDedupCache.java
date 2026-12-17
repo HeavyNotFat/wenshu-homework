@@ -53,11 +53,6 @@ public final class ScanDedupCache {
         return true;
     }
 
-    /** 允许同一键立即重试（例如解密失败后换帧再试）。 */
-    public synchronized void forget(String key) {
-        timestamps.remove(key);
-    }
-
     public synchronized void clear() {
         timestamps.clear();
     }

@@ -23,10 +23,6 @@ public final class SheetLayout {
     public static final int QUIET_ZONE_MODULES = 2;
     /** 典型载荷（约 82 字符 AES-GCM）编出来是 37 模块，版面按它预留静区。 */
     public static final int NOMINAL_MODULES = 37;
-    /** 手动行列数上限，防止输入 999×999 时算出 0.1mm 的码。 */
-    public static final int MAX_GRID_SIDE = 12;
-    /** 再小打印出来就扫不动了，自定义行列低于这个尺寸直接拒绝。 */
-    public static final float MIN_BLOCK_MM = 15f;
 
     public enum Preset {
         /** 码本身 3.5cm，一页 5×6 共 30 个。 */
@@ -48,7 +44,6 @@ public final class SheetLayout {
 
     private final int dpi;
     private final float qrSizeMm;
-    private final float blockMm;
     private final int columns;
     private final int rows;
     private final int pageWidthPx;
@@ -63,7 +58,6 @@ public final class SheetLayout {
                         int contentLeftPx, int contentTopPx) {
         this.dpi = dpi;
         this.qrSizeMm = qrSizeMm;
-        this.blockMm = blockMm;
         this.columns = columns;
         this.rows = rows;
         this.pageWidthPx = Math.round(mmToPx(A4_WIDTH_MM, dpi));
@@ -92,32 +86,6 @@ public final class SheetLayout {
         return new SheetLayout(dpi, preset.qrSizeMm, blockMm, columns, rows,
                 (pageWidth - columns * tileWidth) / 2,
                 (pageHeight - rows * tileHeight) / 2);
-    }
-
-    public static SheetLayout defaults() {
-        return forPreset(Preset.LARGE, DEFAULT_DPI);
-    }
-
-    /** 指定行列数时的版面：格子均分纸张，二维码按放得下的最大尺寸绘制。 */
-    public static SheetLayout forFixedGrid(int columns, int rows, int dpi) {
-        int pageWidth = Math.round(mmToPx(A4_WIDTH_MM, dpi));
-        int pageHeight = Math.round(mmToPx(A4_HEIGHT_MM, dpi));
-        int marginPx = Math.round(mmToPx(MIN_MARGIN_MM, dpi));
-        int safeColumns = clampSide(columns);
-        int safeRows = clampSide(rows);
-        int tileWidth = (pageWidth - marginPx * 2) / safeColumns;
-        int tileHeight = (pageHeight - marginPx * 2) / safeRows;
-        int labelHeight = Math.round(mmToPx(LABEL_HEIGHT_MM, dpi));
-        float blockMm = Math.min(tileWidth, tileHeight - labelHeight) / mmToPx(1f, dpi);
-        float qrSizeMm = blockMm * NOMINAL_MODULES
-                / (NOMINAL_MODULES + QUIET_ZONE_MODULES * 2);
-        return new SheetLayout(dpi, qrSizeMm, blockMm, safeColumns, safeRows,
-                marginPx + (pageWidth - marginPx * 2 - safeColumns * tileWidth) / 2,
-                marginPx + (pageHeight - marginPx * 2 - safeRows * tileHeight) / 2);
-    }
-
-    private static int clampSide(int side) {
-        return Math.max(1, Math.min(MAX_GRID_SIDE, side));
     }
 
     public static float mmToPx(float mm, int dpi) {
@@ -161,26 +129,6 @@ public final class SheetLayout {
     /** 二维码黑块边长（毫米），不含静区。 */
     public float getQrSizeMm() {
         return qrSizeMm;
-    }
-
-    public float getQrBlockMm() {
-        return blockMm;
-    }
-
-    public int getContentLeftPx() {
-        return contentLeftPx;
-    }
-
-    public int getContentTopPx() {
-        return contentTopPx;
-    }
-
-    public int getGridWidthPx() {
-        return columns * tileWidthPx;
-    }
-
-    public int getGridHeightPx() {
-        return rows * tileHeightPx;
     }
 
     public int getPageCapacity() {

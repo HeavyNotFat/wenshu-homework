@@ -13,7 +13,7 @@ public class SheetLayoutTest {
 
     @Test
     public void a4PixelSizeAt300Dpi() {
-        SheetLayout layout = SheetLayout.defaults();
+        SheetLayout layout = SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI);
         assertEquals(2480, layout.getPageWidthPx());
         assertEquals(3508, layout.getPageHeightPx());
     }
@@ -24,10 +24,10 @@ public class SheetLayoutTest {
             SheetLayout layout = SheetLayout.forPreset(preset, DPI);
             int rightMargin = layout.getPageWidthPx() - layout.columnLeft(layout.getColumns());
             int bottomMargin = layout.getPageHeightPx() - layout.rowTop(layout.getRows());
-            assertTrue(preset + " 左边距 " + layout.getContentLeftPx(),
-                    layout.getContentLeftPx() >= MARGIN_PX - 1);
-            assertTrue(preset + " 上边距 " + layout.getContentTopPx(),
-                    layout.getContentTopPx() >= MARGIN_PX - 1);
+            assertTrue(preset + " 左边距 " + layout.columnLeft(0),
+                    layout.columnLeft(0) >= MARGIN_PX - 1);
+            assertTrue(preset + " 上边距 " + layout.rowTop(0),
+                    layout.rowTop(0) >= MARGIN_PX - 1);
             assertTrue(preset + " 右边距 " + rightMargin, rightMargin >= MARGIN_PX - 1);
             assertTrue(preset + " 下边距 " + bottomMargin, bottomMargin >= MARGIN_PX - 1);
         }
@@ -103,16 +103,5 @@ public class SheetLayoutTest {
         assertEquals(1, layout.pageCount(layout.getPageCapacity()));
         assertEquals(2, layout.pageCount(layout.getPageCapacity() + 1));
         assertEquals(3, layout.pageCount(62));
-    }
-
-    @Test
-    public void fixedGridKeepsRequestedShape() {
-        SheetLayout layout = SheetLayout.forFixedGrid(3, 8, DPI);
-        assertEquals(3, layout.getColumns());
-        assertEquals(8, layout.getRows());
-        assertEquals(24, layout.getPageCapacity());
-        assertTrue("二维码不能小于 " + SheetLayout.MIN_BLOCK_MM + "mm",
-                layout.getQrBlockMm() + 0.01f >= SheetLayout.MIN_BLOCK_MM);
-        assertTrue(layout.getContentLeftPx() >= MARGIN_PX - 1);
     }
 }

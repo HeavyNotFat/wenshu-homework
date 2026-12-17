@@ -9,7 +9,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -279,7 +278,4 @@ public final class XlsxReader {
         return out.toByteArray();
     }
 
-    static String decodeUtf8(byte[] data) {
-        return new String(data, StandardCharsets.UTF_8);
-    }
 }

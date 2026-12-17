@@ -79,9 +79,6 @@ public interface HomeworkDao {
     @Query("SELECT * FROM homeworks WHERE classId = :classId AND deleted = 0 ORDER BY createdAt DESC")
     List<Homework> listByClass(long classId);
 
-    @Query("SELECT * FROM homeworks WHERE updatedAt > :since ORDER BY updatedAt")
-    List<Homework> changedSince(long since);
-
     @Query("SELECT * FROM homeworks WHERE remoteId IS NULL AND deleted = 0")
     List<Homework> missingRemoteId();
 
@@ -91,9 +88,6 @@ public interface HomeworkDao {
 
     @Query("UPDATE homeworks SET note = :note, updatedAt = :now WHERE id = :id")
     void updateNote(long id, String note, long now);
-
-    @Query("DELETE FROM homeworks WHERE classId = :classId")
-    void hardDeleteByClass(long classId);
 
     @Query("DELETE FROM homeworks WHERE id = :id")
     void hardDelete(long id);

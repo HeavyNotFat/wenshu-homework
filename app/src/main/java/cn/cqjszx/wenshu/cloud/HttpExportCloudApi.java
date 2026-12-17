@@ -44,10 +44,6 @@ public final class HttpExportCloudApi implements ExportCloudApi {
         this.queue = new ExportUploadQueue(queueFile);
     }
 
-    public ExportUploadQueue queue() {
-        return queue;
-    }
-
     @Override
     public void upload(ExportRecord record, UploadCallback callback) {
         if (record == null) {

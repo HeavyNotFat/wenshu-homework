@@ -13,7 +13,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * 待上传报表队列：本地文件存储，不依赖数据库迁移。
@@ -166,9 +165,4 @@ public final class ExportUploadQueue {
         }
     }
 
-    /** 供测试与调试：生成一个稳定的记录。 */
-    public static ExportRecord sample(String uri, String name, long homeworkId) {
-        return new ExportRecord(UUID.randomUUID().toString(), uri, name, 1024L, 1L, homeworkId,
-                name, 1_700_000_000_000L);
-    }
 }

@@ -58,10 +58,6 @@ public class Student {
         return s;
     }
 
-    public String displayName() {
-        return name;
-    }
-
     @Override
     public String toString() {
         return "Student{" + studentNo + ", " + name + '}';

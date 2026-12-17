@@ -4,9 +4,7 @@ import android.content.Context;
 
 import androidx.room.Room;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import cn.cqjszx.wenshu.data.entity.SchoolClass;
@@ -19,46 +17,16 @@ import cn.cqjszx.wenshu.data.entity.SchoolClass;
  */
 public final class ClassDatabaseStore {
 
-    public interface Factory {
-        AppDatabase open(long classId);
-
-        void delete(long classId);
-
-        boolean exists(long classId);
-    }
-
     private static final String DB_PREFIX = "wenshu_class_";
 
+    private final Context context;
     private final AppDatabase mainDb;
-    private final Factory factory;
     private final Map<Long, AppDatabase> opened = new HashMap<>();
     private final Object lock = new Object();
 
-    public ClassDatabaseStore(AppDatabase mainDb, Factory factory) {
+    public ClassDatabaseStore(Context context, AppDatabase mainDb) {
+        this.context = context.getApplicationContext();
         this.mainDb = mainDb;
-        this.factory = factory;
-    }
-
-    public static ClassDatabaseStore forContext(Context context, AppDatabase mainDb) {
-        final Context app = context.getApplicationContext();
-        return new ClassDatabaseStore(mainDb, new Factory() {
-            @Override
-            public AppDatabase open(long classId) {
-                return Room.databaseBuilder(app, AppDatabase.class, name(classId))
-                        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
-                        .build();
-            }
-
-            @Override
-            public void delete(long classId) {
-                app.deleteDatabase(name(classId));
-            }
-
-            @Override
-            public boolean exists(long classId) {
-                return app.getDatabasePath(name(classId)).exists();
-            }
-        });
     }
 
     public static String name(long classId) {
@@ -71,7 +39,9 @@ public final class ClassDatabaseStore {
         synchronized (lock) {
             classDb = opened.get(classId);
             if (classDb == null || !classDb.isOpen()) {
-                classDb = factory.open(classId);
+                classDb = Room.databaseBuilder(context, AppDatabase.class, name(classId))
+                        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+                        .build();
                 opened.put(classId, classDb);
             }
         }
@@ -85,7 +55,7 @@ public final class ClassDatabaseStore {
                 return true;
             }
         }
-        return factory.exists(classId);
+        return context.getDatabasePath(name(classId)).exists();
     }
 
     /** 班级信息变化后同步班级库里的 classes 行；班级库不存在时不强行创建。 */
@@ -93,8 +63,7 @@ public final class ClassDatabaseStore {
         if (schoolClass == null || !exists(schoolClass.id)) {
             return;
         }
-        AppDatabase classDb = open(schoolClass.id);
-        upsertClassRow(classDb, schoolClass);
+        upsertClassRow(open(schoolClass.id), schoolClass);
     }
 
     public void delete(long classId) {
@@ -105,21 +74,7 @@ public final class ClassDatabaseStore {
         if (classDb != null && classDb.isOpen()) {
             classDb.close();
         }
-        factory.delete(classId);
-    }
-
-    /** 关闭所有已打开的班级库（测试和进程收尾用）。 */
-    public void closeAll() {
-        List<AppDatabase> databases;
-        synchronized (lock) {
-            databases = new ArrayList<>(opened.values());
-            opened.clear();
-        }
-        for (AppDatabase database : databases) {
-            if (database.isOpen()) {
-                database.close();
-            }
-        }
+        context.deleteDatabase(name(classId));
     }
 
     private void ensureClassRow(AppDatabase classDb, long classId) {

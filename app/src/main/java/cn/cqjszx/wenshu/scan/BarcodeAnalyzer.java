@@ -1,5 +1,6 @@
 package cn.cqjszx.wenshu.scan;
 
+import android.annotation.SuppressLint;
 import android.graphics.ImageFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -68,6 +69,7 @@ public final class BarcodeAnalyzer implements ImageAnalysis.Analyzer, AutoClosea
         this.scanner = BarcodeScanning.getClient(options);
     }
 
+    @SuppressLint("UnsafeOptInUsageError")
     @Override
     public void analyze(@NonNull ImageProxy image) {
         if (!busy.compareAndSet(false, true)) {

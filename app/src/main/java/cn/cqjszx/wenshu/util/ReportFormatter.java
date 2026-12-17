@@ -37,29 +37,6 @@ public final class ReportFormatter {
         return sb.toString();
     }
 
-    public static String buildCsv(List<Student> students) {
-        StringBuilder sb = new StringBuilder();
-        sb.append('\uFEFF').append("序号,学号,姓名\n");
-        for (int i = 0; i < students.size(); i++) {
-            Student student = students.get(i);
-            sb.append(i + 1).append(',')
-                    .append(escapeCsv(student.studentNo)).append(',')
-                    .append(escapeCsv(student.name)).append('\n');
-        }
-        return sb.toString();
-    }
-
-    public static String buildPlainNames(List<Student> students) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < students.size(); i++) {
-            if (i > 0) {
-                sb.append('、');
-            }
-            sb.append(students.get(i).name);
-        }
-        return sb.toString();
-    }
-
     public static String formatTime(long epochMillis) {
         if (epochMillis <= 0) {
             return "";
@@ -90,15 +67,5 @@ public final class ReportFormatter {
         }
         return new SimpleDateFormat("yyyyMMdd", Locale.CHINA)
                 .format(new Date(epochMillis));
-    }
-
-    private static String escapeCsv(String value) {
-        if (value == null) {
-            return "";
-        }
-        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
-            return "\"" + value.replace("\"", "\"\"") + "\"";
-        }
-        return value;
     }
 }

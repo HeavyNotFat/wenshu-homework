@@ -26,8 +26,6 @@ public class WenShuApp extends Application {
 
     private static WenShuApp instance;
 
-    private AppDatabase database;
-    private ClassDatabaseStore classStore;
     private AppPrefs prefs;
     private AppExecutors executors;
     private AppRepository repository;
@@ -46,8 +44,8 @@ public class WenShuApp extends Application {
         instance = this;
         executors = new AppExecutors();
         prefs = new AppPrefs(this);
-        database = AppDatabase.get(this);
-        classStore = ClassDatabaseStore.forContext(this, database);
+        AppDatabase database = AppDatabase.get(this);
+        ClassDatabaseStore classStore = new ClassDatabaseStore(this, database);
         repository = new AppRepository(database, classStore, prefs, executors);
         syncEngine = new SyncEngine(repository, database, classStore, prefs, executors);
         authManager = new AuthManager(prefs, executors);
@@ -71,14 +69,6 @@ public class WenShuApp extends Application {
         return instance;
     }
 
-    public AppDatabase database() {
-        return database;
-    }
-
-    public ClassDatabaseStore classStore() {
-        return classStore;
-    }
-
     public AppPrefs prefs() {
         return prefs;
     }
@@ -96,10 +86,6 @@ public class WenShuApp extends Application {
     }
 
     public ExportCloudApi exportCloudApi() {
-        return exportCloudApi;
-    }
-
-    public HttpExportCloudApi exportUploads() {
         return exportCloudApi;
     }
 

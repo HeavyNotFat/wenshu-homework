@@ -109,8 +109,7 @@ public final class AuthClient {
         if (token.isEmpty() || phone.isEmpty()) {
             throw new AuthException("服务器未返回登录信息");
         }
-        return new AuthSession(token, phone, response.optString("displayName", ""),
-                response.optBoolean("registered", true));
+        return new AuthSession(token, phone);
     }
 
     private JSONObject post(String path, JSONObject body) throws AuthException {
@@ -135,7 +134,7 @@ public final class AuthClient {
             String text = readBody(status >= 400
                     ? connection.getErrorStream() : connection.getInputStream());
             if (status < 200 || status >= 300) {
-                throw new AuthException(errorMessage(status, text), status);
+                throw new AuthException(errorMessage(status, text));
             }
             try {
                 return text.isEmpty() ? new JSONObject() : new JSONObject(text);

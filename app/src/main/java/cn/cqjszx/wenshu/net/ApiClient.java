@@ -45,21 +45,6 @@ public class ApiClient {
                 SyncEnvelope.DEFAULT_KEY_ID);
     }
 
-    public JSONObject login(String account, String password, String deviceName)
-            throws SyncException {
-        JSONObject body = new JSONObject();
-        try {
-            body.put("account", account);
-            body.put("password", password);
-            body.put("deviceId", deviceId);
-            body.put("deviceName", deviceName);
-            body.put("clientVersion", "wenshu-android/1.0");
-        } catch (JSONException e) {
-            throw new SyncException("登录参数错误", e);
-        }
-        return request("POST", "/api/v1/auth/login", body, false);
-    }
-
     public JSONObject push(JSONObject changes) throws SyncException {
         JSONObject plain = new JSONObject();
         try {

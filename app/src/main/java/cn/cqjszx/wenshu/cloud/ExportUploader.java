@@ -1,7 +1,6 @@
 package cn.cqjszx.wenshu.cloud;
 
 import android.net.Uri;
-import android.widget.Toast;
 
 import cn.cqjszx.wenshu.R;
 import cn.cqjszx.wenshu.WenShuApp;
@@ -66,11 +65,4 @@ public final class ExportUploader {
         }
     }
 
-    public static void toastQuietly(String message) {
-        WenShuApp app = WenShuApp.get();
-        if (app == null || message == null || message.isEmpty()) {
-            return;
-        }
-        Toast.makeText(app, message, Toast.LENGTH_SHORT).show();
-    }
 }

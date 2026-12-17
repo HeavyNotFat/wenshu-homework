@@ -73,18 +73,6 @@ public class AppRepository {
         this.classDao = db.classDao();
     }
 
-    public AppDatabase db() {
-        return db;
-    }
-
-    public ClassDatabaseStore classStore() {
-        return classStore;
-    }
-
-    public AppPrefs prefs() {
-        return prefs;
-    }
-
     public AppExecutors executors() {
         return executors;
     }
@@ -122,8 +110,6 @@ public class AppRepository {
         db.outboxDao().insert(OutboxEntry.create(OutboxEntry.TYPE_CLASS, classId, op, detail,
                 System.currentTimeMillis()));
     }
-
-    // ------------------------------------------------------------------ 班级
 
     public void listClassSummaries(Callback<List<ClassSummary>> callback) {
         run(callback, () -> {
@@ -196,19 +182,8 @@ public class AppRepository {
         });
     }
 
-    // ------------------------------------------------------------------ 学生
-
     public void listStudents(long classId, Callback<List<Student>> callback) {
         run(callback, () -> classDb(classId).studentDao().listByClass(classId));
-    }
-
-    public void searchStudents(long classId, String query, Callback<List<Student>> callback) {
-        run(callback, () -> {
-            AppDatabase classDb = classDb(classId);
-            return (query == null || query.trim().isEmpty())
-                    ? classDb.studentDao().listByClass(classId)
-                    : classDb.studentDao().search(classId, query.trim());
-        });
     }
 
     public void addStudent(long classId, String studentNo, String name, Callback<Long> callback) {
@@ -274,11 +249,6 @@ public class AppRepository {
             }
             return null;
         });
-    }
-
-    public void importStudents(long classId, List<ImportRow> rows,
-                               Callback<ImportResult> callback) {
-        run(callback, () -> importStudentsBlocking(classId, rows));
     }
 
     /** 同步版本：供已经在 IO 线程上的导入流程直接调用。 */
@@ -362,7 +332,7 @@ public class AppRepository {
         return max + 1;
     }
 
-    // ------------------------------------------------------------------ 作业
+
 
     /**
      * 作业项列表：同名 homeworks 行合并成一项，项内按日期升序排成列。
@@ -469,10 +439,6 @@ public class AppRepository {
         return -1;
     }
 
-    public void loadHomework(long classId, long homeworkId, Callback<Homework> callback) {
-        run(callback, () -> classDb(classId).homeworkDao().byId(homeworkId));
-    }
-
     public void loadHomeworkSummary(long classId, long homeworkId,
                                     Callback<HomeworkSummary> callback) {
         run(callback, () -> classDb(classId).homeworkDao().summary(homeworkId));
@@ -559,30 +525,6 @@ public class AppRepository {
         return id;
     }
 
-    public void createHomework(long classId, String title, String subject, long dueAt,
-                               Callback<Long> callback) {
-        createHomework(classId, title, subject, 1, dueAt, callback);
-    }
-
-    public void createHomework(long classId, String title, String subject, int pages,
-                               long dueAt, Callback<Long> callback) {
-        createHomework(classId, title, subject, null, pages, dueAt, callback);
-    }
-
-    public void createHomework(long classId, String title, String subject, String note, int pages,
-                               long dueAt, Callback<Long> callback) {
-        run(callback, () -> {
-            AppDatabase classDb = classDb(classId);
-            long now = System.currentTimeMillis();
-            Homework homework = Homework.create(classId, title.trim(), subject, note, pages,
-                    dueAt, now);
-            long id = classDb.homeworkDao().insert(homework);
-            enqueueInClass(classDb, OutboxEntry.TYPE_HOMEWORK, id, "upsert",
-                    String.valueOf(classId));
-            return id;
-        });
-    }
-
     /** 改作业项名称：该项下所有列一起改，云端按 remoteId 更新，不会拆成两项。 */
     public void renameHomeworkItem(long classId, String oldTitle, String newTitle,
                                    Callback<Void> callback) {
@@ -648,22 +590,9 @@ public class AppRepository {
         });
     }
 
-    // ------------------------------------------------------------------ 提交
-
     /**
      * 记录一次收缴。返回 true 表示本次确实新增（用于提示音与高亮），
      * false 表示数据库里已有记录（界面仍会显示名字，但计入「已记录」）。
-     */
-    public void markSubmitted(long classId, long homeworkId, long studentId, String payload,
-                              Callback<Boolean> callback) {
-        run(callback, () -> markSubmittedBlocking(classId, homeworkId, studentId, payload));
-    }
-
-    /**
-     * 同步版本，供已经在串行 IO 线程上的调用方（扫码链路）直接使用。
-     * 状态按「录入日 vs 布置日」自动判定，晚于布置日即为补交。
-     *
-     * :returns: true 表示新增了一条收缴记录
      */
     public boolean markSubmittedBlocking(long classId, long homeworkId, long studentId,
                                          String payload) {
@@ -732,10 +661,6 @@ public class AppRepository {
         run(callback, () -> classDb(classId).submissionDao().listLeave(homeworkId, classId));
     }
 
-    public void listLate(long homeworkId, long classId, Callback<List<Student>> callback) {
-        run(callback, () -> classDb(classId).submissionDao().listLate(homeworkId, classId));
-    }
-
     public void listSubjects(long classId, Callback<List<String>> callback) {
         run(callback, () -> classDb(classId).submissionDao().listSubjects(classId));
     }
@@ -757,20 +682,9 @@ public class AppRepository {
         });
     }
 
-    public void studentByNo(long classId, String studentNo, Callback<Student> callback) {
-        run(callback, () -> classDb(classId).studentDao().findByNo(classId, studentNo));
-    }
-
-    // ------------------------------------------------------------------ 扫码辅助
-
     /** 当前班级记录；只能在 IO 线程调用。 */
     public SchoolClass loadClassBlocking(long classId) {
         return classDao.byId(classId);
-    }
-
-    /** 当前未删除的全部班级；只能在 IO 线程调用。 */
-    public List<SchoolClass> activeClassesBlocking() {
-        return classDao.list();
     }
 
     /** 在本班库里按学号查学生；只能在 IO 线程调用。 */
@@ -816,8 +730,6 @@ public class AppRepository {
         }
         return null;
     }
-
-    // ------------------------------------------------------------------ 发件箱
 
     public void pendingSyncCount(Callback<Integer> callback) {
         run(callback, this::pendingOutboxCountBlocking);

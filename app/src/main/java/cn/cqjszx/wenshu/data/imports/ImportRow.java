@@ -11,11 +11,6 @@ public final class ImportRow {
         this.name = name;
     }
 
-    public boolean isBlank() {
-        return (studentNo == null || studentNo.trim().isEmpty())
-                && (name == null || name.trim().isEmpty());
-    }
-
     @Override
     public String toString() {
         return studentNo + " " + name;

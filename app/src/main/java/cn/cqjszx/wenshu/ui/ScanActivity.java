@@ -248,8 +248,6 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         overlayHandler.postDelayed(refreshCountsTask, 250);
     }
 
-    // ------------------------------------------------------------------ 识别结果
-
     @Override
     public void onRecorded(Student student) {
         if (isFinishing() || isDestroyed()) {
@@ -367,8 +365,6 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
         });
     }
 
-    // ------------------------------------------------------------------ 相机控制
-
     /** 二维码丢了就走手动录入：扫码页保持在前台，回来时计数会自动刷新。 */
     private void openManualEntry() {
         if (homeworkId <= 0) {
@@ -401,8 +397,6 @@ public class ScanActivity extends BaseActivity implements BarcodeAnalyzer.Listen
                 .build();
         camera.getCameraControl().startFocusAndMetering(action);
     }
-
-    // ------------------------------------------------------------------ 结束
 
     private void showSummaryAndFinish() {
         int missing = Math.max(0, totalStudents - submittedCount);

@@ -2,7 +2,6 @@ package cn.cqjszx.wenshu.crypto;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 
@@ -169,22 +168,6 @@ public final class QrCrypto {
         return parsePlaintext(new String(plain, StandardCharsets.UTF_8), version);
     }
 
-    /**
-     * 仅校验合法性而不依赖额外状态，用于「这个二维码是不是本系统生成的」这类快速判断。
-     */
-    public boolean isOurCode(String rawText) {
-        try {
-            decrypt(rawText);
-            return true;
-        } catch (InvalidQrException e) {
-            return false;
-        }
-    }
-
-    public String getIssuer() {
-        return issuer;
-    }
-
     public static String normalize(String rawText) {
         if (rawText == null) {
             return "";
@@ -215,11 +198,10 @@ public final class QrCrypto {
                 || payloadIssuer.length() > MAX_ISSUER_LENGTH) {
             throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD);
         }
-        long issuedAt = 0L;
         String classCode = null;
         if (headerVersion == FORMAT_VERSION) {
             try {
-                issuedAt = Long.parseLong(parts[3]);
+                Long.parseLong(parts[3]);
             } catch (NumberFormatException e) {
                 throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD, e);
             }
@@ -232,7 +214,7 @@ public final class QrCrypto {
         if (!issuer.equals(payloadIssuer) && !"CQJSZX".equals(payloadIssuer)) {
             throw new InvalidQrException(InvalidQrException.Reason.ISSUER_MISMATCH);
         }
-        return new QrPayload(studentNo, payloadIssuer, issuedAt, classCode);
+        return new QrPayload(studentNo, classCode);
     }
 
     private static byte[] headerForAad(int version, int keyId) {
@@ -255,20 +237,6 @@ public final class QrCrypto {
             return Base64.getDecoder().decode(text);
         } catch (IllegalArgumentException ignored) {
             return null;
-        }
-    }
-
-    /** 用于单元测试与自检：把密钥指纹写进日志时避免泄露原始口令。 */
-    public String keyFingerprint() {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(key.getEncoded());
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 4; i++) {
-                sb.append(String.format("%02x", digest[i]));
-            }
-            return sb.toString();
-        } catch (GeneralSecurityException e) {
-            return "unknown";
         }
     }
 }

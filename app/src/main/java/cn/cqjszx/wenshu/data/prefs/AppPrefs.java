@@ -17,8 +17,6 @@ public final class AppPrefs {
     private static final String KEY_ISSUER = "qr_issuer";
     private static final String KEY_DEVICE_NAME = "device_name";
     private static final String KEY_TOKEN = "auth_token";
-    private static final String KEY_ACCOUNT = "account";
-    private static final String KEY_DISPLAY_NAME = "display_name";
     private static final String KEY_LAST_SYNC = "last_sync_at";
     private static final String KEY_AUTO_SYNC = "auto_sync";
     private static final String KEY_AUTO_UPLOAD = "auto_upload";
@@ -26,8 +24,6 @@ public final class AppPrefs {
     private static final String KEY_SCAN_SOUND = "scan_sound";
     private static final String KEY_SCAN_VIBRATION = "scan_vibration";
     private static final String KEY_QR_LAYOUT = "qr_layout";
-    private static final String KEY_LAST_CLASS = "last_class_id";
-    private static final String KEY_LAST_HOMEWORK = "last_homework_id";
     private static final String KEY_DEVICE_ID = "device_id";
     private static final String KEY_REDUCE_TRANSPARENCY = "reduce_transparency";
     private static final String KEY_THEME = "app_theme";
@@ -38,13 +34,8 @@ public final class AppPrefs {
     private final SharedPreferences prefs;
 
     public AppPrefs(Context context) {
-        this(context, FILE);
-    }
-
-    /** 指定偏好文件名，供隔离迁移测试等场景使用。 */
-    public AppPrefs(Context context, String fileName) {
         this.prefs = context.getApplicationContext()
-                .getSharedPreferences(fileName, Context.MODE_PRIVATE);
+                .getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
 
     public String getBaseUrl() {
@@ -90,12 +81,6 @@ public final class AppPrefs {
         return value;
     }
 
-    public void setIssuer(String issuer) {
-        String value = issuer == null || issuer.trim().isEmpty()
-                ? DEFAULT_ISSUER : issuer.trim();
-        prefs.edit().putString(KEY_ISSUER, value).apply();
-    }
-
     public String getDeviceName() {
         String value = prefs.getString(KEY_DEVICE_NAME, null);
         if (value == null || value.trim().isEmpty() || "文枢设备".equals(value.trim()) || "作业统计设备".equals(value.trim())) {
@@ -119,24 +104,12 @@ public final class AppPrefs {
         return manufacturer + " " + model;
     }
 
-    public void setDeviceName(String name) {
-        prefs.edit().putString(KEY_DEVICE_NAME, name == null ? "" : name.trim()).apply();
-    }
-
     public String getToken() {
         return prefs.getString(KEY_TOKEN, "");
     }
 
     public void setToken(String token) {
         prefs.edit().putString(KEY_TOKEN, token == null ? "" : token).apply();
-    }
-
-    public String getAccount() {
-        return prefs.getString(KEY_ACCOUNT, "");
-    }
-
-    public void setAccount(String account) {
-        prefs.edit().putString(KEY_ACCOUNT, account == null ? "" : account.trim()).apply();
     }
 
     /** 登录手机号，未登录时为空。 */
@@ -155,14 +128,6 @@ public final class AppPrefs {
 
     public void setAuthSkipped(boolean value) {
         prefs.edit().putBoolean(KEY_AUTH_SKIPPED, value).apply();
-    }
-
-    public String getDisplayName() {
-        return prefs.getString(KEY_DISPLAY_NAME, "");
-    }
-
-    public void setDisplayName(String displayName) {
-        prefs.edit().putString(KEY_DISPLAY_NAME, displayName == null ? "" : displayName).apply();
     }
 
     public boolean isLoggedIn() {
@@ -245,14 +210,6 @@ public final class AppPrefs {
         prefs.edit().putString(KEY_THEME, theme == null ? "aurora" : theme).apply();
     }
 
-    public long getLastClassId() {
-        return prefs.getLong(KEY_LAST_CLASS, 0L);
-    }
-
-    public void setLastClassId(long id) {
-        prefs.edit().putLong(KEY_LAST_CLASS, id).apply();
-    }
-
     /** 设备标识：首次生成后固定，用于服务端去重与多设备合并。 */
     public String getDeviceId() {
         String value = prefs.getString(KEY_DEVICE_ID, null);
@@ -261,14 +218,6 @@ public final class AppPrefs {
             prefs.edit().putString(KEY_DEVICE_ID, value).apply();
         }
         return value;
-    }
-
-    public long getLastHomeworkId() {
-        return prefs.getLong(KEY_LAST_HOMEWORK, 0L);
-    }
-
-    public void setLastHomeworkId(long id) {
-        prefs.edit().putLong(KEY_LAST_HOMEWORK, id).apply();
     }
 
     /** 旧版单库数据是否已经拆分到每班独立的数据库文件。 */

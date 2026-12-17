@@ -66,17 +66,6 @@ public class HomeworkStats {
         return count;
     }
 
-    public int leaveIn(int dayIndex) {
-        int count = 0;
-        for (int[] row : grid) {
-            if (dayIndex >= 0 && dayIndex < row.length
-                    && row[dayIndex] == Submission.STATUS_LEAVE) {
-                count++;
-            }
-        }
-        return count;
-    }
-
     public boolean isEmpty() {
         return students.isEmpty() || days.isEmpty();
     }

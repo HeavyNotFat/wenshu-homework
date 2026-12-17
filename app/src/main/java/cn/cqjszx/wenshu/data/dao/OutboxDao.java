@@ -33,9 +33,6 @@ public interface OutboxDao {
     @Query("DELETE FROM sync_outbox WHERE id = :id")
     void delete(long id);
 
-    @Query("UPDATE sync_outbox SET retryCount = retryCount + 1, lastError = :error WHERE id = :id")
-    void recordFailure(long id, String error);
-
     @Query("DELETE FROM sync_outbox WHERE entityType = :type AND localId = :localId")
     void deleteByEntity(String type, long localId);
 

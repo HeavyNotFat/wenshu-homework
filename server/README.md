@@ -43,7 +43,7 @@ APK 放到站点的 `download/` 目录：
 ```bash
 SITE=/www/wwwroot/wenshu.cqjszx.cn
 install -d -o www -g www -m 755 $SITE/download
-install -o www -g www -m 644 wenshu-2.8.apk $SITE/download/wenshu-2.8.apk
+install -o www -g www -m 644 wenshu-2.9.apk $SITE/download/wenshu-2.9.apk
 install -o www -g www -m 644 update.json $SITE/api/update.json
 ```
 

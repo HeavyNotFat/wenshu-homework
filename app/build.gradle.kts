@@ -32,15 +32,13 @@ android {
         applicationId = "cn.cqjszx.wenshu"
         minSdk = 29
         targetSdk = 37
-        versionCode = 20
-        versionName = "2.8"
+        versionCode = 21
+        versionName = "2.9"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += setOf("zh", "en")
 
         resValue("string", "pnvs_scheme_key", localSecret("pnvs.scheme.key"))
         resValue("string", "sms_scene_code", localSecret("pnvs.sms.scene.code"))
-        resValue("string", "pnvs_scheme_code", localSecret("pnvs.scheme.code"))
         buildConfigField("String", "QR_DEFAULT_SECRET",
             "\"${localSecret("qr.default.secret")}\"")
     }
@@ -93,9 +91,6 @@ android {
             )
         }
     }
-    testOptions {
-        unitTests.isIncludeAndroidResources = true
-    }
 }
 
 dependencies {
@@ -124,7 +119,4 @@ dependencies {
     testImplementation(libs.junit)
     // 仅测试作用域：用 POI 交叉校验自研 xlsx 解析器的结果，不进入 APK。
     testImplementation(libs.poi.ooxml)
-
-    androidTestImplementation(libs.espresso.core)
-    androidTestImplementation(libs.ext.junit)
 }

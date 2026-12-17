@@ -34,14 +34,6 @@ public class ScanDedupCacheTest {
     }
 
     @Test
-    public void forgetAllowsImmediateRetry() {
-        ScanDedupCache cache = new ScanDedupCache(10_000, 16);
-        assertTrue(cache.accept("y"));
-        cache.forget("y");
-        assertTrue(cache.accept("y"));
-    }
-
-    @Test
     public void nullAndEmptyKeysAreIgnored() {
         ScanDedupCache cache = new ScanDedupCache(10_000, 16);
         assertFalse(cache.accept(null));

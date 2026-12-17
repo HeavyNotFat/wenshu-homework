@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "2.8",
-  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.8.apk",
-  "notes": "每班独立数据库并自动迁移旧数据；扫码恢复全屏识别，扫到其他班二维码顶部提示一次；新版二维码带班级标识。",
+  "versionCode": 21,
+  "versionName": "2.9",
+  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.9.apk",
+  "notes": "清理无用代码、示例测试和未使用资源，功能不变。",
   "size": 0
 }

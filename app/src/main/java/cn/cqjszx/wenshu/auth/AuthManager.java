@@ -118,8 +118,6 @@ public final class AuthManager {
         releaseSms();
         prefs.setToken("");
         prefs.setPhone("");
-        prefs.setAccount("");
-        prefs.setDisplayName("");
         prefs.setLastSyncAt(0L);
         prefs.setAuthSkipped(false);
     }
@@ -139,8 +137,6 @@ public final class AuthManager {
     private void persist(AuthSession session) {
         prefs.setToken(session.token);
         prefs.setPhone(session.phone);
-        prefs.setAccount(session.phone);
-        prefs.setDisplayName(session.displayName);
         prefs.setAuthSkipped(false);
     }
 }

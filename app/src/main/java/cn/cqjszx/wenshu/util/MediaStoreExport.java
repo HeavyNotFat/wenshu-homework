@@ -65,18 +65,6 @@ public final class MediaStoreExport {
         return writeContent(context, values, writer::write);
     }
 
-    public static Uri saveText(Context context, String displayName, String mimeType,
-                               String content) throws IOException {
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.Downloads.DISPLAY_NAME, ensureSuffix(displayName, ".csv"));
-        values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
-        values.put(MediaStore.Downloads.RELATIVE_PATH,
-                Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER);
-        values.put(MediaStore.Downloads.IS_PENDING, 1);
-        byte[] bytes = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        return writeContent(context, values, stream -> stream.write(bytes));
-    }
-
     /** 云端下载：MIME 与文件名由服务端记录决定，统一写入「下载/作业统计」。 */
     public static Uri saveBinary(Context context, String displayName, String mimeType,
                                  byte[] bytes) throws IOException {
