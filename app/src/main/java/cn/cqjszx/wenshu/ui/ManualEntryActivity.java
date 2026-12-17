@@ -158,7 +158,7 @@ public class ManualEntryActivity extends BaseActivity implements StudentAdapter.
     }
 
     private void refreshSummary() {
-        repository.loadHomeworkSummary(homeworkId, new Callback<HomeworkSummary>() {
+        repository.loadHomeworkSummary(classId, homeworkId, new Callback<HomeworkSummary>() {
             @Override
             public void onSuccess(HomeworkSummary value) {
                 if (value == null) {
@@ -236,7 +236,8 @@ public class ManualEntryActivity extends BaseActivity implements StudentAdapter.
     public void onPick(Student item) {
         int status = DayKey.isLate(dayAt, 0)
                 ? Submission.STATUS_LATE : Submission.STATUS_ON_TIME;
-        repository.recordSubmission(homeworkId, item.id, status, new Callback<Boolean>() {
+        repository.recordSubmission(classId, homeworkId, item.id, status,
+                new Callback<Boolean>() {
             @Override
             public void onSuccess(Boolean created) {
                 toast(getString(Boolean.TRUE.equals(created)

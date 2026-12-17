@@ -282,7 +282,7 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
                         if (dayId == null) {
                             return;
                         }
-                        repository.loadHomeworkSummary(dayId,
+                        repository.loadHomeworkSummary(classId, dayId,
                                 new Callback<cn.cqjszx.wenshu.data.entity.HomeworkSummary>() {
                                     @Override
                                     public void onSuccess(

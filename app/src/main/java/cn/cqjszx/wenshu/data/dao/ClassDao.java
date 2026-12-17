@@ -7,7 +7,6 @@ import androidx.room.Update;
 
 import java.util.List;
 
-import cn.cqjszx.wenshu.data.entity.ClassSummary;
 import cn.cqjszx.wenshu.data.entity.SchoolClass;
 
 @Dao
@@ -35,12 +34,6 @@ public interface ClassDao {
 
     @Query("SELECT * FROM classes ORDER BY createdAt DESC")
     List<SchoolClass> listAll();
-
-    @Query("SELECT c.id AS id, c.name AS name, c.grade AS grade, c.updatedAt AS updatedAt, "
-            + "(SELECT COUNT(*) FROM students s WHERE s.classId = c.id AND s.deleted = 0) AS studentCount, "
-            + "(SELECT COUNT(*) FROM homeworks h WHERE h.classId = c.id AND h.deleted = 0) AS homeworkCount "
-            + "FROM classes c WHERE c.deleted = 0 ORDER BY c.createdAt DESC")
-    List<ClassSummary> summaries();
 
     @Query("SELECT * FROM classes WHERE updatedAt > :since ORDER BY updatedAt")
     List<SchoolClass> changedSince(long since);

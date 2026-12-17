@@ -15,15 +15,19 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import cn.cqjszx.wenshu.crypto.ClassQrCode;
 import cn.cqjszx.wenshu.crypto.InvalidQrException;
 import cn.cqjszx.wenshu.crypto.QrCrypto;
 import cn.cqjszx.wenshu.data.db.AppDatabase;
+import cn.cqjszx.wenshu.data.db.ClassDatabaseStore;
 import cn.cqjszx.wenshu.data.entity.Homework;
 import cn.cqjszx.wenshu.data.entity.SchoolClass;
 import cn.cqjszx.wenshu.data.entity.Student;
@@ -42,11 +46,14 @@ import cn.cqjszx.wenshu.util.AppExecutors;
 public class ScanFlowTest {
 
     private AppDatabase database;
+    private ClassDatabaseStore classStore;
+    private AppDatabase classDb;
     private AppRepository repository;
     private ScanProcessor processor;
     private QrCrypto crypto;
     private long homeworkId;
     private long classId;
+    private SchoolClass schoolClass;
     private Student firstStudent;
     private Student secondStudent;
 
@@ -56,18 +63,43 @@ public class ScanFlowTest {
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase.class)
                 .allowMainThreadQueries()
                 .build();
+        final Map<Long, AppDatabase> classDbs = new HashMap<>();
+        classStore = new ClassDatabaseStore(database, new ClassDatabaseStore.Factory() {
+            @Override
+            public AppDatabase open(long id) {
+                return classDbs.computeIfAbsent(id, key ->
+                        Room.inMemoryDatabaseBuilder(context, AppDatabase.class)
+                                .allowMainThreadQueries()
+                                .build());
+            }
+
+            @Override
+            public void delete(long id) {
+                AppDatabase db = classDbs.remove(id);
+                if (db != null) {
+                    db.close();
+                }
+            }
+
+            @Override
+            public boolean exists(long id) {
+                return classDbs.containsKey(id);
+            }
+        });
         AppExecutors executors = new AppExecutors();
-        repository = new AppRepository(database, new AppPrefs(context), executors);
+        repository = new AppRepository(database, classStore, new AppPrefs(context), executors);
         crypto = new QrCrypto("", "CQJSZX");
 
         long now = System.currentTimeMillis();
-        SchoolClass schoolClass = SchoolClass.create("测试班", null, now);
+        schoolClass = SchoolClass.create("测试班", null, now);
         classId = database.classDao().insert(schoolClass);
+        schoolClass.id = classId;
+        classDb = classStore.open(classId);
         firstStudent = Student.create(classId, "001", "张三", 1, now);
         secondStudent = Student.create(classId, "002", "李四", 2, now);
-        database.studentDao().insertIgnore(firstStudent);
-        database.studentDao().insertIgnore(secondStudent);
-        homeworkId = database.homeworkDao().insert(
+        classDb.studentDao().insertIgnore(firstStudent);
+        classDb.studentDao().insertIgnore(secondStudent);
+        homeworkId = classDb.homeworkDao().insert(
                 Homework.create(classId, "测试作业", "数学", 0L, now));
 
         processor = new ScanProcessor(crypto, repository, homeworkId, classId);
@@ -76,6 +108,7 @@ public class ScanFlowTest {
 
     @After
     public void tearDown() {
+        classStore.closeAll();
         database.close();
     }
 
@@ -87,7 +120,9 @@ public class ScanFlowTest {
         final AtomicInteger unknown = new AtomicInteger();
         final AtomicInteger invalid = new AtomicInteger();
         final AtomicInteger ignored = new AtomicInteger();
+        final AtomicInteger otherClass = new AtomicInteger();
         final AtomicReference<String> lastError = new AtomicReference<>();
+        final AtomicReference<String> otherClassName = new AtomicReference<>();
         final AtomicReference<Student> lastStudent = new AtomicReference<>();
 
         @Override
@@ -119,6 +154,14 @@ public class ScanFlowTest {
         }
 
         @Override
+        public void onOtherClass(String className, String studentNo) {
+            otherClass.incrementAndGet();
+            otherClassName.set(className);
+            lastError.set(studentNo);
+            latch.countDown();
+        }
+
+        @Override
         public void onIgnored() {
             ignored.incrementAndGet();
             latch.countDown();
@@ -134,6 +177,7 @@ public class ScanFlowTest {
                 + " duplicate=" + recorder.duplicates.get()
                 + " unknown=" + recorder.unknown.get()
                 + " invalid=" + recorder.invalid.get()
+                + " otherClass=" + recorder.otherClass.get()
                 + " ignored=" + recorder.ignored.get()
                 + " error=" + recorder.lastError.get();
     }
@@ -147,9 +191,19 @@ public class ScanFlowTest {
         assertTrue("回调超时", recorder.await());
         assertEquals(state(recorder), 1, recorder.recorded.get());
         assertEquals("张三", recorder.lastStudent.get().name);
-        assertNotNull(database.submissionDao().find(homeworkId,
-                database.studentDao().findByNo(classId, "001").id));
-        assertEquals(1, database.submissionDao().countForHomework(homeworkId));
+        assertNotNull(classDb.submissionDao().find(homeworkId,
+                classDb.studentDao().findByNo(classId, "001").id));
+        assertEquals(1, classDb.submissionDao().countForHomework(homeworkId));
+    }
+
+    @Test
+    public void classBoundPayloadRecordsSubmission() throws Exception {
+        String payload = crypto.encryptForClass("002", ClassQrCode.current(schoolClass));
+        Recorder recorder = new Recorder();
+        processor.handle(payload, recorder);
+        assertTrue(recorder.await());
+        assertEquals(state(recorder), 1, recorder.recorded.get());
+        assertEquals("李四", recorder.lastStudent.get().name);
     }
 
     @Test
@@ -164,7 +218,7 @@ public class ScanFlowTest {
         processor.handle(payload, second);
         assertTrue(second.await());
         assertEquals("重复帧应静默忽略", 1, second.ignored.get());
-        assertEquals(1, database.submissionDao().countForHomework(homeworkId));
+        assertEquals(1, classDb.submissionDao().countForHomework(homeworkId));
     }
 
     @Test
@@ -178,7 +232,7 @@ public class ScanFlowTest {
         processor.handle(crypto.encrypt("002", 1_700_000_100L), second);
         assertTrue(second.await());
         assertEquals(1, second.duplicates.get());
-        assertEquals(1, database.submissionDao().countForHomework(homeworkId));
+        assertEquals(1, classDb.submissionDao().countForHomework(homeworkId));
     }
 
     @Test
@@ -187,7 +241,7 @@ public class ScanFlowTest {
         processor.handle("001", recorder);
         assertTrue(recorder.await());
         assertEquals(1, recorder.invalid.get());
-        assertEquals(0, database.submissionDao().countForHomework(homeworkId));
+        assertEquals(0, classDb.submissionDao().countForHomework(homeworkId));
     }
 
     @Test
@@ -208,19 +262,61 @@ public class ScanFlowTest {
         assertTrue(recorder.await());
         assertEquals(1, recorder.unknown.get());
         assertEquals("999", recorder.lastError.get());
-        assertEquals(0, database.submissionDao().countForHomework(homeworkId));
+        assertEquals(0, classDb.submissionDao().countForHomework(homeworkId));
+    }
+
+    @Test
+    public void qrFromOtherClassIsRejectedWithoutWriting() throws Exception {
+        long now = System.currentTimeMillis();
+        SchoolClass otherClass = SchoolClass.create("另一个班", null, now);
+        otherClass.id = database.classDao().insert(otherClass);
+        AppDatabase otherDb = classStore.open(otherClass.id);
+        otherDb.studentDao().insertIgnore(Student.create(otherClass.id, "001", "王五", 1, now));
+        long otherHomeworkId = otherDb.homeworkDao().insert(
+                Homework.create(otherClass.id, "测试作业", "数学", 0L, now));
+        ScanProcessor otherProcessor = new ScanProcessor(crypto, repository, otherHomeworkId,
+                otherClass.id);
+        String payload = crypto.encryptForClass("001",
+                ClassQrCode.current(schoolClass));
+        Recorder recorder = new Recorder();
+        otherProcessor.handle(payload, recorder);
+        assertTrue(recorder.await());
+        assertEquals(state(recorder), 1, recorder.otherClass.get());
+        assertEquals("测试班", recorder.otherClassName.get());
+        assertEquals(0, otherDb.submissionDao().countForHomework(otherHomeworkId));
+        assertEquals(2, classDb.studentDao().countByClass(classId));
+    }
+
+    @Test
+    public void legacyQrFromOtherClassIsDetectedByStudentNo() throws Exception {
+        long now = System.currentTimeMillis();
+        SchoolClass otherClass = SchoolClass.create("另一个班", null, now);
+        otherClass.id = database.classDao().insert(otherClass);
+        AppDatabase otherDb = classStore.open(otherClass.id);
+        long otherHomeworkId = otherDb.homeworkDao().insert(
+                Homework.create(otherClass.id, "测试作业", "数学", 0L, now));
+        ScanProcessor otherProcessor = new ScanProcessor(crypto, repository, otherHomeworkId,
+                otherClass.id);
+        // 旧版码没有班级标识，000 不在另一个班，但在测试班存在
+        String payload = crypto.encrypt("001", now / 1000);
+        Recorder recorder = new Recorder();
+        otherProcessor.handle(payload, recorder);
+        assertTrue(recorder.await());
+        assertEquals(state(recorder), 1, recorder.otherClass.get());
+        assertEquals("测试班", recorder.otherClassName.get());
+        assertEquals(0, otherDb.submissionDao().countForHomework(otherHomeworkId));
     }
 
     @Test
     public void unsubmittedListShrinksAfterEachScan() throws Exception {
-        List<Student> before = database.submissionDao().listUnsubmitted(homeworkId, classId);
+        List<Student> before = classDb.submissionDao().listUnsubmitted(homeworkId, classId);
         assertEquals(2, before.size());
 
         Recorder recorder = new Recorder();
         processor.handle(crypto.encrypt("002", System.currentTimeMillis() / 1000), recorder);
         assertTrue(recorder.await());
 
-        List<Student> after = database.submissionDao().listUnsubmitted(homeworkId, classId);
+        List<Student> after = classDb.submissionDao().listUnsubmitted(homeworkId, classId);
         assertEquals(1, after.size());
         assertEquals("001", after.get(0).studentNo);
     }

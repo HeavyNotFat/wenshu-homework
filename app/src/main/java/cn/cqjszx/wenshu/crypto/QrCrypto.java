@@ -27,10 +27,14 @@ import cn.cqjszx.wenshu.BuildConfig;
  * </ul>
  *
  * <p>二进制布局：{@code version(1) | keyId(1) | nonce(12) | ciphertext+tag(16+n)}。
+ * 版本 1 的明文是 {@code 1 | 机构 | 学号 | 时间}；版本 2 用班级标识替换时间字段，
+ * 载荷长度基本不变，打印后的二维码仍是常见的 37 模块。旧版本 App 扫到版本 2 会报版本
+ * 不匹配，新版本仍能解出旧版本二维码。
  */
 public final class QrCrypto {
 
     public static final int FORMAT_VERSION = 1;
+    public static final int CLASS_FORMAT_VERSION = 2;
     public static final int KEY_ID = 1;
 
     /** 内置默认密钥口令，与生成端约定一致；真实值由 local.properties 注入，不进入仓库。 */
@@ -47,6 +51,7 @@ public final class QrCrypto {
     private static final String FIELD_SEPARATOR = "\t";
     private static final int MAX_STUDENT_NO_LENGTH = 64;
     private static final int MAX_ISSUER_LENGTH = 40;
+    private static final int MAX_CLASS_CODE_LENGTH = 32;
 
     private final SecretKeySpec key;
     private final String issuer;
@@ -68,8 +73,34 @@ public final class QrCrypto {
                 KeyDerivation.ITERATIONS, KeyDerivation.KEY_BITS);
     }
 
-    /** 生成二维码文本载荷。 */
+    /** 生成旧版二维码文本载荷（不带班级标识，兼容旧版扫描端）。 */
     public String encrypt(String studentNo, long epochSecond) {
+        String sid = validStudentNo(studentNo);
+        String plain = String.join(FIELD_SEPARATOR,
+                String.valueOf(FORMAT_VERSION), issuer, sid, String.valueOf(epochSecond));
+        return encryptPayload(plain, FORMAT_VERSION);
+    }
+
+    /**
+     * 生成带班级标识的新版二维码文本载荷。
+     *
+     * <p>新版不再写生成时间，用省下的字符容纳班级标识，让典型二维码仍保持 37 模块。
+     *
+     * :param classCode: 由 {@link ClassQrCode} 生成的班级标识
+     */
+    public String encryptForClass(String studentNo, String classCode) {
+        String sid = validStudentNo(studentNo);
+        String code = classCode == null ? "" : classCode.trim();
+        if (code.isEmpty() || code.length() > MAX_CLASS_CODE_LENGTH
+                || code.indexOf(FIELD_SEPARATOR) >= 0) {
+            throw new IllegalArgumentException("班级标识非法");
+        }
+        String plain = String.join(FIELD_SEPARATOR,
+                String.valueOf(CLASS_FORMAT_VERSION), issuer, sid, code);
+        return encryptPayload(plain, CLASS_FORMAT_VERSION);
+    }
+
+    private String validStudentNo(String studentNo) {
         if (studentNo == null || studentNo.trim().isEmpty()) {
             throw new IllegalArgumentException("学号不能为空");
         }
@@ -79,18 +110,21 @@ public final class QrCrypto {
         }
         if (sid.indexOf(FIELD_SEPARATOR) >= 0) {
             throw new IllegalArgumentException("学号不能包含制表符");
-        }        String plain = String.join(FIELD_SEPARATOR,
-                String.valueOf(FORMAT_VERSION), issuer, sid, String.valueOf(epochSecond));
+        }
+        return sid;
+    }
+
+    private String encryptPayload(String plain, int version) {
         byte[] nonce = new byte[NONCE_BYTES];
         random.nextBytes(nonce);
         try {
             Cipher cipher = Cipher.getInstance(CIPHER_TRANSFORM);
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, nonce));
-            cipher.updateAAD(headerForAad(FORMAT_VERSION, KEY_ID));
+            cipher.updateAAD(headerForAad(version, KEY_ID));
             byte[] cipherText = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
 
             byte[] out = new byte[2 + NONCE_BYTES + cipherText.length];
-            out[0] = (byte) FORMAT_VERSION;
+            out[0] = (byte) version;
             out[1] = (byte) KEY_ID;
             System.arraycopy(nonce, 0, out, 2, NONCE_BYTES);
             System.arraycopy(cipherText, 0, out, 2 + NONCE_BYTES, cipherText.length);
@@ -115,7 +149,8 @@ public final class QrCrypto {
         }
         int version = data[0] & 0xFF;
         int keyId = data[1] & 0xFF;
-        if (version != FORMAT_VERSION || keyId != KEY_ID) {
+        if ((version != FORMAT_VERSION && version != CLASS_FORMAT_VERSION)
+                || keyId != KEY_ID) {
             throw new InvalidQrException(InvalidQrException.Reason.BAD_VERSION);
         }
         byte[] nonce = new byte[NONCE_BYTES];
@@ -131,7 +166,7 @@ public final class QrCrypto {
         } catch (GeneralSecurityException e) {
             throw new InvalidQrException(InvalidQrException.Reason.AUTH_FAILED, e);
         }
-        return parsePlaintext(new String(plain, StandardCharsets.UTF_8));
+        return parsePlaintext(new String(plain, StandardCharsets.UTF_8), version);
     }
 
     /**
@@ -160,7 +195,7 @@ public final class QrCrypto {
                 .trim();
     }
 
-    private QrPayload parsePlaintext(String plain) throws InvalidQrException {
+    private QrPayload parsePlaintext(String plain, int headerVersion) throws InvalidQrException {
         String[] parts = plain.split(FIELD_SEPARATOR, -1);
         if (parts.length != 4) {
             throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD);
@@ -171,8 +206,8 @@ public final class QrCrypto {
         } catch (NumberFormatException e) {
             throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD, e);
         }
-        if (version != FORMAT_VERSION) {
-            throw new InvalidQrException(InvalidQrException.Reason.BAD_VERSION);
+        if (version != headerVersion) {
+            throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD);
         }
         String payloadIssuer = parts[1];
         String studentNo = parts[2];
@@ -180,16 +215,24 @@ public final class QrCrypto {
                 || payloadIssuer.length() > MAX_ISSUER_LENGTH) {
             throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD);
         }
-        long issuedAt;
-        try {
-            issuedAt = Long.parseLong(parts[3]);
-        } catch (NumberFormatException e) {
-            throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD, e);
+        long issuedAt = 0L;
+        String classCode = null;
+        if (headerVersion == FORMAT_VERSION) {
+            try {
+                issuedAt = Long.parseLong(parts[3]);
+            } catch (NumberFormatException e) {
+                throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD, e);
+            }
+        } else {
+            classCode = parts[3];
+            if (classCode.isEmpty() || classCode.length() > MAX_CLASS_CODE_LENGTH) {
+                throw new InvalidQrException(InvalidQrException.Reason.BAD_PAYLOAD);
+            }
         }
         if (!issuer.equals(payloadIssuer) && !"CQJSZX".equals(payloadIssuer)) {
             throw new InvalidQrException(InvalidQrException.Reason.ISSUER_MISMATCH);
         }
-        return new QrPayload(studentNo, payloadIssuer, issuedAt);
+        return new QrPayload(studentNo, payloadIssuer, issuedAt, classCode);
     }
 
     private static byte[] headerForAad(int version, int keyId) {

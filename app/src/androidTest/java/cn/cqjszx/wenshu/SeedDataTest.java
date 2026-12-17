@@ -19,7 +19,8 @@ import java.io.InputStream;
 import java.util.List;
 
 import cn.cqjszx.wenshu.data.db.AppDatabase;
-import cn.cqjszx.wenshu.data.entity.ClassSummary;
+import cn.cqjszx.wenshu.data.db.ClassDatabaseStore;
+import cn.cqjszx.wenshu.data.entity.Homework;
 import cn.cqjszx.wenshu.data.entity.HomeworkSummary;
 import cn.cqjszx.wenshu.data.entity.SchoolClass;
 import cn.cqjszx.wenshu.data.entity.Student;
@@ -49,8 +50,9 @@ public class SeedDataTest {
 
         AppDatabase database = AppDatabase.get(context);
         database.clearAllTables();
-        AppRepository repository = new AppRepository(database, new AppPrefs(context),
-                new AppExecutors());
+        ClassDatabaseStore classStore = ClassDatabaseStore.forContext(context, database);
+        AppRepository repository = new AppRepository(database, classStore,
+                new AppPrefs(context), new AppExecutors());
 
         List<ImportRow> rows;
         try (InputStream inputStream = new FileInputStream(seed)) {
@@ -63,53 +65,54 @@ public class SeedDataTest {
         long now = System.currentTimeMillis();
         SchoolClass schoolClass = SchoolClass.create("12班", "初二", now);
         long classId = database.classDao().insert(schoolClass);
+        schoolClass.id = classId;
+        AppDatabase classDb = classStore.open(classId);
         AppRepository.ImportResult importResult = repository.importStudentsBlocking(classId, rows);
         assertEquals(totalStudents, importResult.inserted);
         assertEquals(0, importResult.skipped);
 
-        long homeworkId = database.homeworkDao().insert(
-                cn.cqjszx.wenshu.data.entity.Homework.create(classId, "数学练习册 P32", "数学",
-                        0L, now));
-        long secondHomeworkId = database.homeworkDao().insert(
-                cn.cqjszx.wenshu.data.entity.Homework.create(classId, "英语单词默写", "英语",
-                        0L, now + 1000));
+        long homeworkId = classDb.homeworkDao().insert(
+                Homework.create(classId, "数学练习册 P32", "数学", 0L, now));
+        long secondHomeworkId = classDb.homeworkDao().insert(
+                Homework.create(classId, "英语单词默写", "英语", 0L, now + 1000));
 
-        List<Student> students = database.studentDao().listByClass(classId);
+        List<Student> students = classDb.studentDao().listByClass(classId);
         assertEquals(totalStudents, students.size());
         int submitted = 0;
         for (int i = 0; i < students.size(); i++) {
             if (i < 55) {
-                assertTrue(repository.markSubmittedBlocking(homeworkId, students.get(i).id,
-                        "seed-payload"));
+                assertTrue(repository.markSubmittedBlocking(classId, homeworkId,
+                        students.get(i).id, "seed-payload"));
                 submitted++;
             }
             if (i < 30) {
-                assertTrue(repository.markSubmittedBlocking(secondHomeworkId, students.get(i).id,
-                        "seed-payload"));
+                assertTrue(repository.markSubmittedBlocking(classId, secondHomeworkId,
+                        students.get(i).id, "seed-payload"));
             }
         }
         assertEquals(55, submitted);
 
-        HomeworkSummary summary = database.homeworkDao().summary(homeworkId);
+        HomeworkSummary summary = classDb.homeworkDao().summary(homeworkId);
         assertNotNull(summary);
         assertEquals(55, summary.submittedCount);
         assertEquals(totalStudents, summary.totalStudents);
 
-        List<Student> unsubmitted = database.submissionDao().listUnsubmitted(homeworkId, classId);
+        List<Student> unsubmitted = classDb.submissionDao()
+                .listUnsubmitted(homeworkId, classId);
         assertEquals("未交人数 = 总人数 - 已交人数", totalStudents - 55, unsubmitted.size());
-        List<Student> submittedStudents = database.submissionDao()
+        List<Student> submittedStudents = classDb.submissionDao()
                 .listSubmitted(homeworkId, classId);
         assertEquals(55, submittedStudents.size());
 
-        List<ClassSummary> summaries = database.classDao().summaries();
-        assertEquals(1, summaries.size());
-        assertEquals(totalStudents, summaries.get(0).studentCount);
-        assertEquals(2, summaries.get(0).homeworkCount);
+        assertEquals(1, database.classDao().list().size());
+        assertEquals(totalStudents, classDb.studentDao().countByClass(classId));
+        assertEquals(2, classDb.homeworkDao().countActive(classId));
 
         assertTrue("外部目录路径可直接用于手工核验",
                 Environment.getExternalStorageDirectory() != null);
         String first = students.get(0).name;
         assertNotNull(first);
         assertTrue("学生姓名不应为空", first.length() > 0);
+        classStore.closeAll();
     }
 }

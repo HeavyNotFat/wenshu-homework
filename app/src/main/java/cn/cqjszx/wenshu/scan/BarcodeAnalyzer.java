@@ -1,7 +1,6 @@
 package cn.cqjszx.wenshu.scan;
 
 import android.graphics.ImageFormat;
-import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.media.Image;
@@ -43,13 +42,10 @@ public final class BarcodeAnalyzer implements ImageAnalysis.Analyzer, AutoClosea
     public static final class Detection {
         public final String rawValue;
         public final RectF box;
-        /** 归一化的二维码四角坐标，8 个浮点数；ML Kit 没给出时为 null。 */
-        public final float[] corners;
 
-        public Detection(String rawValue, RectF box, float[] corners) {
+        public Detection(String rawValue, RectF box) {
             this.rawValue = rawValue;
             this.box = box;
-            this.corners = corners;
         }
     }
 
@@ -131,24 +127,11 @@ public final class BarcodeAnalyzer implements ImageAnalysis.Analyzer, AutoClosea
             if (normalized.width() <= 0f || normalized.height() <= 0f) {
                 continue;
             }
-            detections.add(new Detection(raw, normalized,
-                    normalizeCorners(barcode.getCornerPoints(), imageWidth, imageHeight)));
+            detections.add(new Detection(raw, normalized));
         }
         detections.sort(Comparator.comparingDouble(
                 (Detection item) -> -item.box.width() * item.box.height()));
         return detections;
-    }
-
-    private static float[] normalizeCorners(Point[] points, int imageWidth, int imageHeight) {
-        if (points == null || points.length != 4) {
-            return null;
-        }
-        float[] corners = new float[8];
-        for (int i = 0; i < 4; i++) {
-            corners[i * 2] = clamp(points[i].x / (float) imageWidth);
-            corners[i * 2 + 1] = clamp(points[i].y / (float) imageHeight);
-        }
-        return corners;
     }
 
     private static float clamp(float value) {

@@ -241,7 +241,7 @@ public class ReportActivity extends BaseActivity implements ReportAdapter.Listen
     @Override
     public void onMark(Student item, int status) {
         if (status == ReportAdapter.ACTION_MISSING) {
-            repository.undoSubmission(homeworkId, item.id, new Callback<Void>() {
+            repository.undoSubmission(classId, homeworkId, item.id, new Callback<Void>() {
                 @Override
                 public void onSuccess(Void value) {
                     toast(getString(R.string.cell_saved));
@@ -255,7 +255,8 @@ public class ReportActivity extends BaseActivity implements ReportAdapter.Listen
             });
             return;
         }
-        repository.recordSubmission(homeworkId, item.id, status, new Callback<Boolean>() {
+        repository.recordSubmission(classId, homeworkId, item.id, status,
+                new Callback<Boolean>() {
             @Override
             public void onSuccess(Boolean value) {
                 toast(getString(R.string.cell_saved));

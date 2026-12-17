@@ -77,7 +77,9 @@
     <string name="nav_classes">班级</string>
     <string name="nav_import">导入</string>
     <string name="nav_cloud">云空间</string>
-    <string name="scan_hint">把二维码对准中心十字，一次识别一个</string>
+    <string name="scan_hint">可同时识别多个二维码</string>
+    <string name="scan_cross_class_named">扫到其他班级的二维码：%1$s（%2$s），未计入当前班级</string>
+    <string name="scan_cross_class_unknown">扫到其他班级的二维码（%1$s），未计入当前班级</string>
     <string name="scan_count">%1$d / %2$d</string>
     <string name="scan_waiting">等待识别…</string>
     <string name="scan_success">%s 已交</string>

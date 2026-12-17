@@ -80,6 +80,22 @@
         android:textColor="@android:color/white"
         android:textSize="13sp" />
 
+    <TextView
+        android:id="@+id/scanBanner"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="174dp"
+        android:background="@drawable/bg_scan_banner"
+        android:elevation="4dp"
+        android:gravity="center"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
+        android:textColor="@android:color/white"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

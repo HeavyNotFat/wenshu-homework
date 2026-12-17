@@ -17,10 +17,16 @@ public interface StudentDao {
     long insertIgnore(Student student);
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    long insert(Student student);
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     List<Long> upsertAll(List<Student> students);
 
     @Update
     void update(Student student);
+
+    @Query("SELECT * FROM students")
+    List<Student> all();
 
     @Query("SELECT * FROM students WHERE id = :id")
     Student byId(long id);

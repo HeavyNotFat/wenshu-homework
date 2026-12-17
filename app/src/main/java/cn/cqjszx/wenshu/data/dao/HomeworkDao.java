@@ -31,6 +31,12 @@ public interface HomeworkDao {
     @Update
     void update(Homework homework);
 
+    @Query("SELECT * FROM homeworks")
+    List<Homework> all();
+
+    @Query("SELECT COUNT(*) FROM homeworks WHERE classId = :classId AND deleted = 0")
+    int countActive(long classId);
+
     @Query("SELECT * FROM homeworks WHERE id = :id")
     Homework byId(long id);
 

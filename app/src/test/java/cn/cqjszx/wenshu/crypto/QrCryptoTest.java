@@ -34,6 +34,46 @@ public class QrCryptoTest {
     }
 
     @Test
+    public void classPayloadRoundTripKeepsClassCode() throws Exception {
+        String classCode = "r0123456789ab";
+        String payload = crypto.encryptForClass("20231201", classCode);
+        QrPayload decoded = crypto.decrypt(payload);
+        assertEquals("20231201", decoded.getStudentNo());
+        assertEquals(classCode, decoded.getClassCode());
+        assertEquals("新版不携带生成时间", 0L, decoded.getIssuedAtEpochSecond());
+    }
+
+    @Test
+    public void classPayloadUsesVersion2HeaderAndLegacyStaysVersion1() {
+        String classPayload = crypto.encryptForClass("01", "l0123456789ab");
+        String legacy = crypto.encrypt("01", 1_700_000_000L);
+        assertEquals(2, KeyDerivation.parseBase64Url(classPayload)[0] & 0xFF);
+        assertEquals(1, KeyDerivation.parseBase64Url(legacy)[0] & 0xFF);
+    }
+
+    @Test
+    public void legacyPayloadHasNoClassCode() throws Exception {
+        assertEquals(null, crypto.decrypt(crypto.encrypt("01", 1_700_000_000L)).getClassCode());
+    }
+
+    @Test
+    public void classPayloadKeepsTypicalQrSize() {
+        String payload = crypto.encryptForClass("20231201", "r0123456789ab");
+        int modules = cn.cqjszx.wenshu.qr.QrEncoder.build(payload).size();
+        assertTrue("带班级标识后仍应保持 37 模块，实际 " + modules, modules <= 37);
+    }
+
+    @Test
+    public void classCodeWithTabIsRefused() {
+        try {
+            crypto.encryptForClass("01", "bad\tcode");
+            fail("班级标识不应包含分隔符");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("班级标识"));
+        }
+    }
+
+    @Test
     public void sameStudentProducesDifferentCipherTextEachTime() {
         String first = crypto.encrypt("01", 1_700_000_000L);
         String second = crypto.encrypt("01", 1_700_000_000L);

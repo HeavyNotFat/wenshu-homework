@@ -11,6 +11,8 @@ import cn.cqjszx.wenshu.cloud.ExportCloudApi;
 import cn.cqjszx.wenshu.cloud.HttpExportCloudApi;
 import cn.cqjszx.wenshu.crypto.QrCrypto;
 import cn.cqjszx.wenshu.data.db.AppDatabase;
+import cn.cqjszx.wenshu.data.db.ClassDatabaseMigrator;
+import cn.cqjszx.wenshu.data.db.ClassDatabaseStore;
 import cn.cqjszx.wenshu.data.prefs.AppPrefs;
 import cn.cqjszx.wenshu.data.presets.PresetStore;
 import cn.cqjszx.wenshu.data.repo.AppRepository;
@@ -25,6 +27,7 @@ public class WenShuApp extends Application {
     private static WenShuApp instance;
 
     private AppDatabase database;
+    private ClassDatabaseStore classStore;
     private AppPrefs prefs;
     private AppExecutors executors;
     private AppRepository repository;
@@ -44,8 +47,9 @@ public class WenShuApp extends Application {
         executors = new AppExecutors();
         prefs = new AppPrefs(this);
         database = AppDatabase.get(this);
-        repository = new AppRepository(database, prefs, executors);
-        syncEngine = new SyncEngine(repository, database, prefs, executors);
+        classStore = ClassDatabaseStore.forContext(this, database);
+        repository = new AppRepository(database, classStore, prefs, executors);
+        syncEngine = new SyncEngine(repository, database, classStore, prefs, executors);
         authManager = new AuthManager(prefs, executors);
         presetStore = new PresetStore(this);
         cloudFiles = new CloudFilesClient(prefs);
@@ -53,6 +57,8 @@ public class WenShuApp extends Application {
         CarrierAuth.preload(this);
         exportCloudApi = new HttpExportCloudApi(this, prefs, executors,
                 new File(getFilesDir(), EXPORT_QUEUE_FILE));
+        // 旧版单库数据拆到每班独立库，必须排在其他磁盘任务之前
+        executors.disk(() -> ClassDatabaseMigrator.runIfNeeded(database, prefs, classStore));
         // 上次没传完的导出文件在这里补传一次
         executors.disk(exportCloudApi::retryPending);
         // 密钥派生要跑 6 万次 PBKDF2，提前在后台算好，避免首次进扫码页时卡主线程
@@ -67,6 +73,10 @@ public class WenShuApp extends Application {
 
     public AppDatabase database() {
         return database;
+    }
+
+    public ClassDatabaseStore classStore() {
+        return classStore;
     }
 
     public AppPrefs prefs() {

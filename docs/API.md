@@ -135,7 +135,9 @@ Authorization: Bearer <token>
 
 二维码使用同一口令，但 salt 前缀是 `wenshu.qr.v1.`，派生密钥与同步密钥不同。两把密钥仍依赖同一口令；口令泄露时，两者都需要更换。
 
-二维码载荷布局：`version(1) | keyId(1) | nonce(12) | AES-GCM 密文 + tag`。明文为 `版本 \t 机构标识 \t 学号 \t 生成时间(秒)`。
+二维码载荷布局：`version(1) | keyId(1) | nonce(12) | AES-GCM 密文 + tag`。版本 1 的明文为 `1 \t 机构标识 \t 学号 \t 生成时间(秒)`；版本 2 的明文为 `2 \t 机构标识 \t 学号 \t 班级标识`，用班级标识替换时间字段以保持二维码仍为 37 模块。新版本 App 同时支持解出版本 1 和版本 2，旧版本 App 扫到版本 2 会提示版本不匹配。
+
+班级标识由 `ClassQrCode` 生成：班级已同步时取 `remoteId` 的短哈希（`r` 前缀），未同步时取本机班级 ID + 创建时间的短哈希（`l` 前缀）。扫描端同时接受当前班的远程码和本机码，避免同步前打印的二维码在同步后失效；扫到其他班标识时不会落库，扫码页顶部给出一次性提示条。
 
 ## 参考实现
 
@@ -331,10 +333,10 @@ GET /api/v1/app/latest
 
 ```json
 {
-  "versionCode": 19,
-  "versionName": "2.7",
-  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.7.apk",
-  "notes": "扫码只认中心十字下的二维码并清理旧结果，斜扫不再串到旁边同学；「额外批改」支持自定义日期时间；打开应用自动检查并提示更新。",
+  "versionCode": 20,
+  "versionName": "2.8",
+  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.8.apk",
+  "notes": "每班独立数据库并自动迁移旧数据；扫码恢复全屏识别，扫到其他班二维码顶部提示一次；新版二维码带班级标识。",
   "size": 0
 }
 ```

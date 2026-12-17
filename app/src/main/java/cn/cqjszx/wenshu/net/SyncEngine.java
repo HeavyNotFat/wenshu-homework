@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import cn.cqjszx.wenshu.data.db.AppDatabase;
+import cn.cqjszx.wenshu.data.db.ClassDatabaseStore;
 import cn.cqjszx.wenshu.data.entity.Homework;
 import cn.cqjszx.wenshu.data.entity.OutboxEntry;
 import cn.cqjszx.wenshu.data.entity.SchoolClass;
@@ -39,17 +40,39 @@ public class SyncEngine {
 
     private final AppRepository repository;
     private final AppDatabase db;
+    private final ClassDatabaseStore classStore;
     private final AppPrefs prefs;
     private final AppExecutors executors;
 
     private volatile boolean running;
 
-    public SyncEngine(AppRepository repository, AppDatabase db, AppPrefs prefs,
-                      AppExecutors executors) {
+    public SyncEngine(AppRepository repository, AppDatabase db, ClassDatabaseStore classStore,
+                      AppPrefs prefs, AppExecutors executors) {
         this.repository = repository;
         this.db = db;
+        this.classStore = classStore;
         this.prefs = prefs;
         this.executors = executors;
+    }
+
+    private static final class StudentRef {
+        final AppDatabase classDb;
+        final Student student;
+
+        StudentRef(AppDatabase classDb, Student student) {
+            this.classDb = classDb;
+            this.student = student;
+        }
+    }
+
+    private static final class HomeworkRef {
+        final AppDatabase classDb;
+        final Homework homework;
+
+        HomeworkRef(AppDatabase classDb, Homework homework) {
+            this.classDb = classDb;
+            this.homework = homework;
+        }
     }
 
     public boolean isRunning() {
@@ -139,37 +162,83 @@ public class SyncEngine {
      * 连续两轮都没有可推进的条目时提前结束，避免空转。
      */
     private int pushPending(ApiClient client) throws Exception {
-        repairOutbox();
+        repairMainOutbox();
+        int totalPushed = pushMainClasses(client);
+        for (SchoolClass schoolClass : db.classDao().list()) {
+            if (schoolClass.remoteId == null || schoolClass.remoteId.isEmpty()
+                    || !classStore.exists(schoolClass.id)) {
+                continue;
+            }
+            AppDatabase classDb = classStore.open(schoolClass.id);
+            repairClassOutbox(classDb);
+            totalPushed += pushClassOutbox(client, classDb, schoolClass);
+        }
+        return totalPushed;
+    }
+
+    private int pushMainClasses(ApiClient client) throws Exception {
         int totalPushed = 0;
         for (int round = 0; round < 5; round++) {
-            List<OutboxEntry> entries = db.outboxDao().head(PUSH_BATCH);
+            List<OutboxEntry> entries = db.outboxDao()
+                    .headByType(OutboxEntry.TYPE_CLASS, PUSH_BATCH);
+            if (entries.isEmpty()) {
+                break;
+            }
+            JSONObject changes = new JSONObject();
+            List<OutboxEntry> sent = new ArrayList<>();
+            buildClasses(changes, entries, sent);
+            if (sent.isEmpty()) {
+                break;
+            }
+            JSONObject response = client.push(changes);
+            JSONObject ids = response.optJSONObject("ids");
+            applyClassIds(ids == null ? null : ids.optJSONObject("classes"));
+            for (OutboxEntry entry : sent) {
+                db.outboxDao().delete(entry.id);
+            }
+            markClassesSynced(sent);
+            totalPushed += sent.size();
+            if (sent.size() < entries.size()) {
+                continue;
+            }
+            if (db.outboxDao().countByType(OutboxEntry.TYPE_CLASS) == 0) {
+                break;
+            }
+        }
+        return totalPushed;
+    }
+
+    private int pushClassOutbox(ApiClient client, AppDatabase classDb, SchoolClass schoolClass)
+            throws Exception {
+        int totalPushed = 0;
+        for (int round = 0; round < 5; round++) {
+            List<OutboxEntry> entries = classDb.outboxDao().head(PUSH_BATCH);
             if (entries.isEmpty()) {
                 break;
             }
             Map<String, List<OutboxEntry>> grouped = groupByType(entries);
             JSONObject changes = new JSONObject();
             List<OutboxEntry> sent = new ArrayList<>();
-
-            buildClasses(changes, grouped.get(OutboxEntry.TYPE_CLASS), sent);
-            buildStudents(changes, grouped.get(OutboxEntry.TYPE_STUDENT), sent);
-            buildHomeworks(changes, grouped.get(OutboxEntry.TYPE_HOMEWORK), sent);
-            buildSubmissions(changes, grouped.get(OutboxEntry.TYPE_SUBMISSION), sent);
-
+            buildStudents(classDb, schoolClass, changes, grouped.get(OutboxEntry.TYPE_STUDENT),
+                    sent);
+            buildHomeworks(classDb, schoolClass, changes, grouped.get(OutboxEntry.TYPE_HOMEWORK),
+                    sent);
+            buildSubmissions(classDb, schoolClass, changes,
+                    grouped.get(OutboxEntry.TYPE_SUBMISSION), sent);
             if (sent.isEmpty()) {
                 break;
             }
             JSONObject response = client.push(changes);
-            applyRemoteIds(response.optJSONObject("ids"));
+            applyClassEntityIds(classDb, response.optJSONObject("ids"));
             for (OutboxEntry entry : sent) {
-                db.outboxDao().delete(entry.id);
+                classDb.outboxDao().delete(entry.id);
             }
-            markEntitiesSynced(sent);
+            markEntitiesSynced(classDb, sent);
             totalPushed += sent.size();
             if (sent.size() < entries.size()) {
-                // 有依赖尚未满足的条目，下一轮再试
                 continue;
             }
-            if (db.outboxDao().count() == 0) {
+            if (classDb.outboxDao().count() == 0) {
                 break;
             }
         }
@@ -180,19 +249,23 @@ public class SyncEngine {
      * 补发件箱：历史上由导入/迁移或旧版本写入、但没有进发件箱的记录，在这里补齐。
      * 否则收缴记录会永远卡在「父级没有 remoteId」的分支上，同步看起来成功却什么都没上传。
      */
-    private void repairOutbox() {
+    private void repairMainOutbox() {
         long now = System.currentTimeMillis();
         for (SchoolClass schoolClass : db.classDao().missingRemoteId()) {
             db.outboxDao().insert(OutboxEntry.create(OutboxEntry.TYPE_CLASS, schoolClass.id,
                     "upsert", null, now));
         }
-        for (Student student : db.studentDao().missingRemoteId()) {
-            db.outboxDao().insert(OutboxEntry.create(OutboxEntry.TYPE_STUDENT, student.id,
-                    "upsert", String.valueOf(student.classId), now));
+    }
+
+    private void repairClassOutbox(AppDatabase classDb) {
+        long now = System.currentTimeMillis();
+        for (Student student : classDb.studentDao().missingRemoteId()) {
+            classDb.outboxDao().insert(OutboxEntry.create(OutboxEntry.TYPE_STUDENT,
+                    student.id, "upsert", String.valueOf(student.classId), now));
         }
-        for (Homework homework : db.homeworkDao().missingRemoteId()) {
-            db.outboxDao().insert(OutboxEntry.create(OutboxEntry.TYPE_HOMEWORK, homework.id,
-                    "upsert", String.valueOf(homework.classId), now));
+        for (Homework homework : classDb.homeworkDao().missingRemoteId()) {
+            classDb.outboxDao().insert(OutboxEntry.create(OutboxEntry.TYPE_HOMEWORK,
+                    homework.id, "upsert", String.valueOf(homework.classId), now));
         }
     }
 
@@ -236,20 +309,21 @@ public class SyncEngine {
         }
     }
 
-    private void buildStudents(JSONObject changes, List<OutboxEntry> entries,
-                               List<OutboxEntry> sent) throws JSONException {
+    private void buildStudents(AppDatabase classDb, SchoolClass schoolClass, JSONObject changes,
+                               List<OutboxEntry> entries, List<OutboxEntry> sent)
+            throws JSONException {
         if (entries == null) {
             return;
         }
         JSONArray array = new JSONArray();
         for (OutboxEntry entry : entries) {
-            Student student = db.studentDao().byId(entry.localId);
+            Student student = classDb.studentDao().byId(entry.localId);
             if (student == null) {
                 sent.add(entry);
                 continue;
             }
-            SchoolClass schoolClass = db.classDao().byId(student.classId);
-            if (schoolClass == null || schoolClass.remoteId == null) {
+            if (schoolClass == null || schoolClass.remoteId == null
+                    || schoolClass.remoteId.isEmpty()) {
                 // 父级班级尚未同步，保留在发件箱等下一轮
                 continue;
             }
@@ -270,20 +344,21 @@ public class SyncEngine {
         }
     }
 
-    private void buildHomeworks(JSONObject changes, List<OutboxEntry> entries,
-                                List<OutboxEntry> sent) throws JSONException {
+    private void buildHomeworks(AppDatabase classDb, SchoolClass schoolClass, JSONObject changes,
+                                List<OutboxEntry> entries, List<OutboxEntry> sent)
+            throws JSONException {
         if (entries == null) {
             return;
         }
         JSONArray array = new JSONArray();
         for (OutboxEntry entry : entries) {
-            Homework homework = db.homeworkDao().byId(entry.localId);
+            Homework homework = classDb.homeworkDao().byId(entry.localId);
             if (homework == null) {
                 sent.add(entry);
                 continue;
             }
-            SchoolClass schoolClass = db.classDao().byId(homework.classId);
-            if (schoolClass == null || schoolClass.remoteId == null) {
+            if (schoolClass == null || schoolClass.remoteId == null
+                    || schoolClass.remoteId.isEmpty()) {
                 continue;
             }
             JSONObject json = new JSONObject();
@@ -303,7 +378,8 @@ public class SyncEngine {
         }
     }
 
-    private void buildSubmissions(JSONObject changes, List<OutboxEntry> entries,
+    private void buildSubmissions(AppDatabase classDb, SchoolClass schoolClass,
+                                  JSONObject changes, List<OutboxEntry> entries,
                                   List<OutboxEntry> sent) throws JSONException {
         if (entries == null) {
             return;
@@ -312,18 +388,18 @@ public class SyncEngine {
         for (OutboxEntry entry : entries) {
             long homeworkId = parseFirst(entry.payload);
             long studentId = parseSecond(entry.payload);
-            Homework homework = db.homeworkDao().byId(homeworkId);
-            Student student = db.studentDao().byId(studentId);
+            Homework homework = classDb.homeworkDao().byId(homeworkId);
+            Student student = classDb.studentDao().byId(studentId);
             if (homework == null || student == null) {
                 sent.add(entry);
                 continue;
             }
-            SchoolClass schoolClass = db.classDao().byId(homework.classId);
             if (homework.remoteId == null || student.remoteId == null
-                    || schoolClass == null || schoolClass.remoteId == null) {
+                    || schoolClass == null || schoolClass.remoteId == null
+                    || schoolClass.remoteId.isEmpty()) {
                 continue;
             }
-            Submission submission = db.submissionDao().find(homeworkId, studentId);
+            Submission submission = classDb.submissionDao().find(homeworkId, studentId);
             if (submission == null) {
                 sent.add(entry);
                 continue;
@@ -344,15 +420,6 @@ public class SyncEngine {
         }
     }
 
-    private void applyRemoteIds(JSONObject ids) {
-        if (ids == null) {
-            return;
-        }
-        applyClassIds(ids.optJSONObject("classes"));
-        applyStudentIds(ids.optJSONObject("students"));
-        applyHomeworkIds(ids.optJSONObject("homeworks"));
-    }
-
     private void applyClassIds(JSONObject map) {
         if (map == null) {
             return;
@@ -364,71 +431,79 @@ public class SyncEngine {
                 schoolClass.remoteId = map.optString(localKey, null);
                 schoolClass.syncedAt = System.currentTimeMillis();
                 db.classDao().update(schoolClass);
+                classStore.updateClassRow(schoolClass);
             }
         }
     }
 
-    private void applyStudentIds(JSONObject map) {
-        if (map == null) {
+    private void applyClassEntityIds(AppDatabase classDb, JSONObject ids) {
+        if (ids == null) {
             return;
         }
-        for (String localKey : keys(map)) {
-            long localId = localIdFromClientId(localKey);
-            Student student = db.studentDao().byId(localId);
-            if (student != null) {
-                student.remoteId = map.optString(localKey, null);
-                student.syncedAt = System.currentTimeMillis();
-                db.studentDao().update(student);
+        JSONObject students = ids.optJSONObject("students");
+        if (students != null) {
+            for (String localKey : keys(students)) {
+                long localId = localIdFromClientId(localKey);
+                Student student = classDb.studentDao().byId(localId);
+                if (student != null) {
+                    student.remoteId = students.optString(localKey, null);
+                    student.syncedAt = System.currentTimeMillis();
+                    classDb.studentDao().update(student);
+                }
+            }
+        }
+        JSONObject homeworks = ids.optJSONObject("homeworks");
+        if (homeworks != null) {
+            for (String localKey : keys(homeworks)) {
+                long localId = localIdFromClientId(localKey);
+                Homework homework = classDb.homeworkDao().byId(localId);
+                if (homework != null) {
+                    homework.remoteId = homeworks.optString(localKey, null);
+                    homework.syncedAt = System.currentTimeMillis();
+                    classDb.homeworkDao().update(homework);
+                }
             }
         }
     }
 
-    private void applyHomeworkIds(JSONObject map) {
-        if (map == null) {
-            return;
-        }
-        for (String localKey : keys(map)) {
-            long localId = localIdFromClientId(localKey);
-            Homework homework = db.homeworkDao().byId(localId);
-            if (homework != null) {
-                homework.remoteId = map.optString(localKey, null);
-                homework.syncedAt = System.currentTimeMillis();
-                db.homeworkDao().update(homework);
+    private void markClassesSynced(List<OutboxEntry> sent) {
+        long now = System.currentTimeMillis();
+        for (OutboxEntry entry : sent) {
+            if (!OutboxEntry.TYPE_CLASS.equals(entry.entityType)) {
+                continue;
+            }
+            SchoolClass schoolClass = db.classDao().byId(entry.localId);
+            if (schoolClass != null) {
+                schoolClass.syncedAt = now;
+                db.classDao().update(schoolClass);
+                classStore.updateClassRow(schoolClass);
             }
         }
     }
 
-    private void markEntitiesSynced(List<OutboxEntry> sent) {
+    private void markEntitiesSynced(AppDatabase classDb, List<OutboxEntry> sent) {
         long now = System.currentTimeMillis();
         for (OutboxEntry entry : sent) {
             switch (entry.entityType) {
                 case OutboxEntry.TYPE_SUBMISSION: {
                     long homeworkId = parseFirst(entry.payload);
                     long studentId = parseSecond(entry.payload);
-                    db.submissionDao().markSynced(homeworkId, studentId);
-                    break;
-                }
-                case OutboxEntry.TYPE_CLASS: {
-                    SchoolClass schoolClass = db.classDao().byId(entry.localId);
-                    if (schoolClass != null) {
-                        schoolClass.syncedAt = now;
-                        db.classDao().update(schoolClass);
-                    }
+                    classDb.submissionDao().markSynced(homeworkId, studentId);
                     break;
                 }
                 case OutboxEntry.TYPE_STUDENT: {
-                    Student student = db.studentDao().byId(entry.localId);
+                    Student student = classDb.studentDao().byId(entry.localId);
                     if (student != null) {
                         student.syncedAt = now;
-                        db.studentDao().update(student);
+                        classDb.studentDao().update(student);
                     }
                     break;
                 }
                 case OutboxEntry.TYPE_HOMEWORK: {
-                    Homework homework = db.homeworkDao().byId(entry.localId);
+                    Homework homework = classDb.homeworkDao().byId(entry.localId);
                     if (homework != null) {
                         homework.syncedAt = now;
-                        db.homeworkDao().update(homework);
+                        classDb.homeworkDao().update(homework);
                     }
                     break;
                 }
@@ -480,15 +555,26 @@ public class SyncEngine {
                 created.updatedAt = json.optLong("updatedAt", System.currentTimeMillis());
                 created.createdAt = created.updatedAt;
                 created.syncedAt = System.currentTimeMillis();
-                db.classDao().insert(created);
+                long id = db.classDao().insert(created);
+                created.id = id;
+                if (!created.deleted) {
+                    classStore.open(id);
+                }
             } else {
                 existing.remoteId = remoteId;
                 existing.name = name;
                 existing.grade = json.optString("grade", existing.grade);
-                existing.deleted = json.optBoolean("deleted", existing.deleted);
+                if (!existing.deleted) {
+                    existing.deleted = json.optBoolean("deleted", false);
+                }
                 existing.updatedAt = json.optLong("updatedAt", existing.updatedAt);
                 existing.syncedAt = System.currentTimeMillis();
                 db.classDao().update(existing);
+                classStore.updateClassRow(existing);
+                if (existing.deleted && classStore.exists(existing.id)) {
+                    // 远端已删班，本地班级库里的待同步队列不再上传，避免待同步数卡住
+                    classStore.open(existing.id).outboxDao().clear();
+                }
             }
             count++;
         }
@@ -513,12 +599,13 @@ public class SyncEngine {
                 continue;
             }
             SchoolClass schoolClass = db.classDao().byRemoteId(classRemoteId);
-            if (schoolClass == null) {
+            if (schoolClass == null || schoolClass.deleted) {
                 continue;
             }
-            Student existing = db.studentDao().byRemoteId(remoteId);
+            AppDatabase classDb = classStore.open(schoolClass.id);
+            Student existing = classDb.studentDao().byRemoteId(remoteId);
             if (existing == null) {
-                existing = db.studentDao().findByNo(schoolClass.id, studentNo);
+                existing = classDb.studentDao().findByNo(schoolClass.id, studentNo);
             }
             if (existing == null) {
                 Student created = Student.create(schoolClass.id, studentNo,
@@ -528,7 +615,7 @@ public class SyncEngine {
                 created.deleted = json.optBoolean("deleted", false);
                 created.updatedAt = json.optLong("updatedAt", created.createdAt);
                 created.syncedAt = System.currentTimeMillis();
-                db.studentDao().insertIgnore(created);
+                classDb.studentDao().insertIgnore(created);
             } else {
                 existing.remoteId = remoteId;
                 existing.studentNo = studentNo;
@@ -538,7 +625,7 @@ public class SyncEngine {
                 existing.deleted = json.optBoolean("deleted", existing.deleted);
                 existing.updatedAt = json.optLong("updatedAt", existing.updatedAt);
                 existing.syncedAt = System.currentTimeMillis();
-                db.studentDao().update(existing);
+                classDb.studentDao().update(existing);
             }
             count++;
         }
@@ -562,10 +649,11 @@ public class SyncEngine {
                 continue;
             }
             SchoolClass schoolClass = db.classDao().byRemoteId(classRemoteId);
-            if (schoolClass == null) {
+            if (schoolClass == null || schoolClass.deleted) {
                 continue;
             }
-            Homework existing = db.homeworkDao().byRemoteId(remoteId);
+            AppDatabase classDb = classStore.open(schoolClass.id);
+            Homework existing = classDb.homeworkDao().byRemoteId(remoteId);
             if (existing == null) {
                 Homework created = Homework.create(schoolClass.id, title,
                         json.optString("subject", null), json.optLong("dueAt", 0L),
@@ -574,7 +662,7 @@ public class SyncEngine {
                 created.deleted = json.optBoolean("deleted", false);
                 created.updatedAt = json.optLong("updatedAt", created.createdAt);
                 created.syncedAt = System.currentTimeMillis();
-                db.homeworkDao().insert(created);
+                classDb.homeworkDao().insert(created);
             } else {
                 existing.remoteId = remoteId;
                 existing.title = title;
@@ -583,7 +671,7 @@ public class SyncEngine {
                 existing.deleted = json.optBoolean("deleted", existing.deleted);
                 existing.updatedAt = json.optLong("updatedAt", existing.updatedAt);
                 existing.syncedAt = System.currentTimeMillis();
-                db.homeworkDao().update(existing);
+                classDb.homeworkDao().update(existing);
             }
             count++;
         }
@@ -594,25 +682,45 @@ public class SyncEngine {
         if (array == null) {
             return 0;
         }
+        Map<String, HomeworkRef> homeworksByRemoteId = new HashMap<>();
+        Map<String, StudentRef> studentsByRemoteId = new HashMap<>();
+        for (SchoolClass schoolClass : db.classDao().list()) {
+            if (!classStore.exists(schoolClass.id)) {
+                continue;
+            }
+            AppDatabase classDb = classStore.open(schoolClass.id);
+            for (Homework homework : classDb.homeworkDao().all()) {
+                if (homework.remoteId != null && !homework.remoteId.isEmpty()) {
+                    homeworksByRemoteId.put(homework.remoteId, new HomeworkRef(classDb, homework));
+                }
+            }
+            for (Student student : classDb.studentDao().all()) {
+                if (student.remoteId != null && !student.remoteId.isEmpty()) {
+                    studentsByRemoteId.put(student.remoteId, new StudentRef(classDb, student));
+                }
+            }
+        }
         int count = 0;
         for (int i = 0; i < array.length(); i++) {
             JSONObject json = array.optJSONObject(i);
             if (json == null) {
                 continue;
             }
-            Homework homework = db.homeworkDao().byRemoteId(
+            HomeworkRef homeworkRef = homeworksByRemoteId.get(
                     json.optString("homeworkRemoteId", ""));
-            Student student = db.studentDao().byRemoteId(
+            StudentRef studentRef = studentsByRemoteId.get(
                     json.optString("studentRemoteId", ""));
-            if (homework == null || student == null) {
+            if (homeworkRef == null || studentRef == null
+                    || homeworkRef.classDb != studentRef.classDb) {
                 continue;
             }
-            Submission submission = Submission.create(homework.id, student.id,
-                    json.optString("qrPayload", null), json.optString("deviceName", ""),
+            Submission submission = Submission.create(homeworkRef.homework.id,
+                    studentRef.student.id, json.optString("qrPayload", null),
+                    json.optString("deviceName", ""),
                     json.optLong("scannedAt", System.currentTimeMillis()));
             // 补交标记不上行，跨设备拉回来按「按时交」显示
             submission.synced = true;
-            db.submissionDao().insert(submission);
+            homeworkRef.classDb.submissionDao().insert(submission);
             count++;
         }
         return count;
@@ -685,18 +793,28 @@ public class SyncEngine {
     /** 供界面显示待同步条数。 */
     public void pendingCount(Callback<Integer> callback) {
         executors.disk(() -> {
-            int count = db.outboxDao().count();
+            int count = repository.pendingOutboxCountBlocking();
             executors.main(() -> callback.onSuccess(count));
         });
     }
 
     public Map<String, Integer> debugOutboxCounts() {
         Map<String, Integer> map = new HashMap<>();
+        String[] types = {OutboxEntry.TYPE_CLASS, OutboxEntry.TYPE_STUDENT,
+                OutboxEntry.TYPE_HOMEWORK, OutboxEntry.TYPE_SUBMISSION};
+        for (String type : types) {
+            map.put(type, 0);
+        }
         map.put(OutboxEntry.TYPE_CLASS, db.outboxDao().countByType(OutboxEntry.TYPE_CLASS));
-        map.put(OutboxEntry.TYPE_STUDENT, db.outboxDao().countByType(OutboxEntry.TYPE_STUDENT));
-        map.put(OutboxEntry.TYPE_HOMEWORK, db.outboxDao().countByType(OutboxEntry.TYPE_HOMEWORK));
-        map.put(OutboxEntry.TYPE_SUBMISSION,
-                db.outboxDao().countByType(OutboxEntry.TYPE_SUBMISSION));
+        for (SchoolClass schoolClass : db.classDao().listAll()) {
+            if (!classStore.exists(schoolClass.id)) {
+                continue;
+            }
+            AppDatabase classDb = classStore.open(schoolClass.id);
+            for (String type : types) {
+                map.put(type, map.get(type) + classDb.outboxDao().countByType(type));
+            }
+        }
         return map;
     }
 }

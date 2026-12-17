@@ -10,12 +10,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 
+import cn.cqjszx.wenshu.crypto.ClassQrCode;
 import cn.cqjszx.wenshu.data.dao.ClassDao;
-import cn.cqjszx.wenshu.data.dao.HomeworkDao;
-import cn.cqjszx.wenshu.data.dao.OutboxDao;
-import cn.cqjszx.wenshu.data.dao.StudentDao;
-import cn.cqjszx.wenshu.data.dao.SubmissionDao;
 import cn.cqjszx.wenshu.data.db.AppDatabase;
+import cn.cqjszx.wenshu.data.db.ClassDatabaseStore;
 import cn.cqjszx.wenshu.data.entity.ClassSummary;
 import cn.cqjszx.wenshu.data.entity.Homework;
 import cn.cqjszx.wenshu.data.entity.HomeworkItem;
@@ -34,9 +32,10 @@ import cn.cqjszx.wenshu.util.Callback;
 import cn.cqjszx.wenshu.util.DayKey;
 
 /**
- * 业务数据的唯一入口：所有读写都在 IO 线程完成，结果回投主线程。
+ * 业务数据的唯一入口：主库只管班级列表与班级级发件箱，学生、作业、收缴记录
+ * 都在各自班级的独立数据库里，所有读写按 classId 路由到对应班级库。
  *
- * <p>写操作同时维护 {@code sync_outbox}，让离线操作在恢复网络后可重放；
+ * <p>写操作同时维护所在库的发件箱，让离线操作在恢复网络后可重放；
  * 发件箱按 (entityType, localId) 去重，连续编辑同一实体只会产生一条待同步记录。
  */
 public class AppRepository {
@@ -49,28 +48,37 @@ public class AppRepository {
         public final List<String> duplicates = new ArrayList<>();
     }
 
+    public static final class OtherClassHit {
+        public final SchoolClass schoolClass;
+        public final Student student;
+
+        public OtherClassHit(SchoolClass schoolClass, Student student) {
+            this.schoolClass = schoolClass;
+            this.student = student;
+        }
+    }
+
     private final AppDatabase db;
+    private final ClassDatabaseStore classStore;
     private final AppPrefs prefs;
     private final AppExecutors executors;
     private final ClassDao classDao;
-    private final StudentDao studentDao;
-    private final HomeworkDao homeworkDao;
-    private final SubmissionDao submissionDao;
-    private final OutboxDao outboxDao;
 
-    public AppRepository(AppDatabase db, AppPrefs prefs, AppExecutors executors) {
+    public AppRepository(AppDatabase db, ClassDatabaseStore classStore, AppPrefs prefs,
+                         AppExecutors executors) {
         this.db = db;
+        this.classStore = classStore;
         this.prefs = prefs;
         this.executors = executors;
         this.classDao = db.classDao();
-        this.studentDao = db.studentDao();
-        this.homeworkDao = db.homeworkDao();
-        this.submissionDao = db.submissionDao();
-        this.outboxDao = db.outboxDao();
     }
 
     public AppDatabase db() {
         return db;
+    }
+
+    public ClassDatabaseStore classStore() {
+        return classStore;
     }
 
     public AppPrefs prefs() {
@@ -100,10 +108,39 @@ public class AppRepository {
         executors.disk(work);
     }
 
+    private AppDatabase classDb(long classId) {
+        return classStore.open(classId);
+    }
+
+    private static void enqueueInClass(AppDatabase classDb, String type, long localId, String op,
+                                       String detail) {
+        classDb.outboxDao().insert(OutboxEntry.create(type, localId, op, detail,
+                System.currentTimeMillis()));
+    }
+
+    private void enqueueClass(long classId, String op, String detail) {
+        db.outboxDao().insert(OutboxEntry.create(OutboxEntry.TYPE_CLASS, classId, op, detail,
+                System.currentTimeMillis()));
+    }
+
     // ------------------------------------------------------------------ 班级
 
     public void listClassSummaries(Callback<List<ClassSummary>> callback) {
-        run(callback, () -> classDao.summaries());
+        run(callback, () -> {
+            List<ClassSummary> summaries = new ArrayList<>();
+            for (SchoolClass schoolClass : classDao.list()) {
+                ClassSummary summary = new ClassSummary();
+                summary.id = schoolClass.id;
+                summary.name = schoolClass.name;
+                summary.grade = schoolClass.grade;
+                summary.updatedAt = schoolClass.updatedAt;
+                AppDatabase classDb = classDb(schoolClass.id);
+                summary.studentCount = classDb.studentDao().countByClass(schoolClass.id);
+                summary.homeworkCount = classDb.homeworkDao().countActive(schoolClass.id);
+                summaries.add(summary);
+            }
+            return summaries;
+        });
     }
 
     public void loadClass(long classId, Callback<SchoolClass> callback) {
@@ -115,7 +152,15 @@ public class AppRepository {
             long now = System.currentTimeMillis();
             SchoolClass schoolClass = SchoolClass.create(name, grade, now);
             long id = classDao.insert(schoolClass);
-            enqueue(OutboxEntry.TYPE_CLASS, id, "upsert", null);
+            schoolClass.id = id;
+            try {
+                classDb(id);
+            } catch (RuntimeException error) {
+                classDao.hardDelete(id);
+                db.outboxDao().deleteByEntity(OutboxEntry.TYPE_CLASS, id);
+                throw error;
+            }
+            enqueueClass(id, "upsert", null);
             return id;
         });
     }
@@ -124,7 +169,8 @@ public class AppRepository {
         run(callback, () -> {
             schoolClass.updatedAt = System.currentTimeMillis();
             classDao.update(schoolClass);
-            enqueue(OutboxEntry.TYPE_CLASS, schoolClass.id, "upsert", null);
+            classStore.updateClassRow(schoolClass);
+            enqueueClass(schoolClass.id, "upsert", null);
             return null;
         });
     }
@@ -132,12 +178,20 @@ public class AppRepository {
     public void deleteClass(long classId, Callback<Void> callback) {
         run(callback, () -> {
             SchoolClass schoolClass = classDao.byId(classId);
-            if (schoolClass != null && schoolClass.remoteId != null) {
-                enqueue(OutboxEntry.TYPE_CLASS, classId, "delete", schoolClass.remoteId);
-            } else {
-                outboxDao.deleteByEntity(OutboxEntry.TYPE_CLASS, classId);
+            if (schoolClass == null) {
+                classStore.delete(classId);
+                return null;
             }
-            classDao.hardDelete(classId);
+            if (schoolClass.remoteId != null && !schoolClass.remoteId.isEmpty()) {
+                schoolClass.deleted = true;
+                schoolClass.updatedAt = System.currentTimeMillis();
+                classDao.update(schoolClass);
+                enqueueClass(classId, "delete", schoolClass.remoteId);
+            } else {
+                db.outboxDao().deleteByEntity(OutboxEntry.TYPE_CLASS, classId);
+                classDao.hardDelete(classId);
+            }
+            classStore.delete(classId);
             return null;
         });
     }
@@ -145,17 +199,21 @@ public class AppRepository {
     // ------------------------------------------------------------------ 学生
 
     public void listStudents(long classId, Callback<List<Student>> callback) {
-        run(callback, () -> studentDao.listByClass(classId));
+        run(callback, () -> classDb(classId).studentDao().listByClass(classId));
     }
 
     public void searchStudents(long classId, String query, Callback<List<Student>> callback) {
-        run(callback, () -> (query == null || query.trim().isEmpty())
-                ? studentDao.listByClass(classId)
-                : studentDao.search(classId, query.trim()));
+        run(callback, () -> {
+            AppDatabase classDb = classDb(classId);
+            return (query == null || query.trim().isEmpty())
+                    ? classDb.studentDao().listByClass(classId)
+                    : classDb.studentDao().search(classId, query.trim());
+        });
     }
 
     public void addStudent(long classId, String studentNo, String name, Callback<Long> callback) {
         run(callback, () -> {
+            AppDatabase classDb = classDb(classId);
             String no = studentNo.trim();
             String display = name.trim();
             if (no.isEmpty()) {
@@ -164,37 +222,39 @@ public class AppRepository {
             if (display.isEmpty()) {
                 throw new IllegalArgumentException("姓名不能为空");
             }
-            Student exists = studentDao.findByNo(classId, no);
+            Student exists = classDb.studentDao().findByNo(classId, no);
             if (exists != null) {
                 throw new IllegalArgumentException("学号 " + no + " 已存在（" + exists.name + "）");
             }
             long now = System.currentTimeMillis();
-            Student student = Student.create(classId, no, display, nextSeatNo(classId), now);
-            long id = studentDao.insertIgnore(student);
+            Student student = Student.create(classId, no, display, nextSeatNo(classDb, classId), now);
+            long id = classDb.studentDao().insertIgnore(student);
             if (id <= 0) {
                 throw new IllegalArgumentException("学号 " + no + " 已存在");
             }
-            enqueue(OutboxEntry.TYPE_STUDENT, id, "upsert", String.valueOf(classId));
+            enqueueInClass(classDb, OutboxEntry.TYPE_STUDENT, id, "upsert",
+                    String.valueOf(classId));
             return id;
         });
     }
 
     public void updateStudent(Student student, Callback<Void> callback) {
         run(callback, () -> {
+            AppDatabase classDb = classDb(student.classId);
             String no = student.studentNo == null ? "" : student.studentNo.trim();
             String display = student.name == null ? "" : student.name.trim();
             if (no.isEmpty() || display.isEmpty()) {
                 throw new IllegalArgumentException("学号与姓名不能为空");
             }
-            Student other = studentDao.findByNo(student.classId, no);
+            Student other = classDb.studentDao().findByNo(student.classId, no);
             if (other != null && other.id != student.id) {
                 throw new IllegalArgumentException("学号 " + no + " 已被占用");
             }
             student.studentNo = no;
             student.name = display;
             student.updatedAt = System.currentTimeMillis();
-            studentDao.update(student);
-            enqueue(OutboxEntry.TYPE_STUDENT, student.id, "upsert",
+            classDb.studentDao().update(student);
+            enqueueInClass(classDb, OutboxEntry.TYPE_STUDENT, student.id, "upsert",
                     String.valueOf(student.classId));
             return null;
         });
@@ -202,13 +262,14 @@ public class AppRepository {
 
     public void deleteStudent(Student student, Callback<Void> callback) {
         run(callback, () -> {
+            AppDatabase classDb = classDb(student.classId);
             student.deleted = true;
             student.updatedAt = System.currentTimeMillis();
-            studentDao.update(student);
+            classDb.studentDao().update(student);
             if (student.remoteId == null) {
-                outboxDao.deleteByEntity(OutboxEntry.TYPE_STUDENT, student.id);
+                classDb.outboxDao().deleteByEntity(OutboxEntry.TYPE_STUDENT, student.id);
             } else {
-                enqueue(OutboxEntry.TYPE_STUDENT, student.id, "delete",
+                enqueueInClass(classDb, OutboxEntry.TYPE_STUDENT, student.id, "delete",
                         String.valueOf(student.classId));
             }
             return null;
@@ -222,10 +283,11 @@ public class AppRepository {
 
     /** 同步版本：供已经在 IO 线程上的导入流程直接调用。 */
     public ImportResult importStudentsBlocking(long classId, List<ImportRow> rows) {
+        AppDatabase classDb = classDb(classId);
         ImportResult result = new ImportResult();
         long now = System.currentTimeMillis();
-        db.runInTransaction(() -> {
-            List<Student> existing = studentDao.listByClass(classId);
+        classDb.runInTransaction(() -> {
+            List<Student> existing = classDb.studentDao().listByClass(classId);
             Map<String, Student> existingByNo = new HashMap<>();
             for (Student student : existing) {
                 existingByNo.put(student.studentNo, student);
@@ -249,8 +311,8 @@ public class AppRepository {
                     matched.name = name;
                     matched.seatNo = seat;
                     matched.updatedAt = now;
-                    studentDao.update(matched);
-                    enqueue(OutboxEntry.TYPE_STUDENT, matched.id, "upsert",
+                    classDb.studentDao().update(matched);
+                    enqueueInClass(classDb, OutboxEntry.TYPE_STUDENT, matched.id, "upsert",
                             String.valueOf(classId));
                     result.updated++;
                     seat++;
@@ -259,10 +321,10 @@ public class AppRepository {
                 Student student = Student.create(classId, no, name, seat, now);
                 seat++;
                 try {
-                    long id = studentDao.insertIgnore(student);
+                    long id = classDb.studentDao().insertIgnore(student);
                     if (id > 0) {
                         result.inserted++;
-                        enqueue(OutboxEntry.TYPE_STUDENT, id, "upsert",
+                        enqueueInClass(classDb, OutboxEntry.TYPE_STUDENT, id, "upsert",
                                 String.valueOf(classId));
                     } else {
                         result.skipped++;
@@ -278,11 +340,11 @@ public class AppRepository {
                 student.deleted = true;
                 student.updatedAt = now;
                 student.studentNo = student.studentNo + "#" + student.id;
-                studentDao.update(student);
+                classDb.studentDao().update(student);
                 if (student.remoteId == null) {
-                    outboxDao.deleteByEntity(OutboxEntry.TYPE_STUDENT, student.id);
+                    classDb.outboxDao().deleteByEntity(OutboxEntry.TYPE_STUDENT, student.id);
                 } else {
-                    enqueue(OutboxEntry.TYPE_STUDENT, student.id, "delete",
+                    enqueueInClass(classDb, OutboxEntry.TYPE_STUDENT, student.id, "delete",
                             String.valueOf(classId));
                 }
                 result.removed++;
@@ -291,8 +353,8 @@ public class AppRepository {
         return result;
     }
 
-    private int nextSeatNo(long classId) {
-        List<Student> students = studentDao.listByClass(classId);
+    private int nextSeatNo(AppDatabase classDb, long classId) {
+        List<Student> students = classDb.studentDao().listByClass(classId);
         int max = 0;
         for (Student s : students) {
             max = Math.max(max, s.seatNo);
@@ -312,7 +374,8 @@ public class AppRepository {
     }
 
     public List<HomeworkItem> homeworkItemsBlocking(long classId) {
-        List<HomeworkSummary> summaries = homeworkDao.summaries(classId);
+        AppDatabase classDb = classDb(classId);
+        List<HomeworkSummary> summaries = classDb.homeworkDao().summaries(classId);
         List<HomeworkItem> items = new ArrayList<>();
         HomeworkItem current = null;
         String currentTitle = null;
@@ -363,14 +426,15 @@ public class AppRepository {
     }
 
     public HomeworkStats homeworkStatsBlocking(long classId, String itemTitle) {
+        AppDatabase classDb = classDb(classId);
         HomeworkStats stats = new HomeworkStats();
         SchoolClass schoolClass = classDao.byId(classId);
         stats.className = schoolClass == null ? "" : schoolClass.name;
         stats.itemTitle = itemTitle;
-        stats.days.addAll(homeworkDao.summariesByItem(classId, itemTitle));
-        stats.students.addAll(studentDao.listByClass(classId));
+        stats.days.addAll(classDb.homeworkDao().summariesByItem(classId, itemTitle));
+        stats.students.addAll(classDb.studentDao().listByClass(classId));
         stats.initGrid();
-        for (StatsCell cell : homeworkDao.statsCells(classId)) {
+        for (StatsCell cell : classDb.homeworkDao().statsCells(classId)) {
             if (!itemTitle.equals(cell.itemTitle) || cell.status == null) {
                 continue;
             }
@@ -405,29 +469,32 @@ public class AppRepository {
         return -1;
     }
 
-    public void loadHomework(long homeworkId, Callback<Homework> callback) {
-        run(callback, () -> homeworkDao.byId(homeworkId));
+    public void loadHomework(long classId, long homeworkId, Callback<Homework> callback) {
+        run(callback, () -> classDb(classId).homeworkDao().byId(homeworkId));
     }
 
-    public void loadHomeworkSummary(long homeworkId, Callback<HomeworkSummary> callback) {
-        run(callback, () -> homeworkDao.summary(homeworkId));
+    public void loadHomeworkSummary(long classId, long homeworkId,
+                                    Callback<HomeworkSummary> callback) {
+        run(callback, () -> classDb(classId).homeworkDao().summary(homeworkId));
     }
 
     /** 新建作业项：同时开出今天这一列，避免出现「有项没列」的空状态。 */
     public void createHomeworkItem(long classId, String title, String subject, String note,
                                    Callback<Long> callback) {
         run(callback, () -> {
+            AppDatabase classDb = classDb(classId);
             String name = title == null ? "" : title.trim();
             if (name.isEmpty()) {
                 throw new IllegalArgumentException("作业名称不能为空");
             }
-            requireTitleFree(classId, name, null);
-            return insertDay(classId, name, subject, note);
+            requireTitleFree(classDb, classId, name, null);
+            return insertDay(classDb, classId, name, subject, note);
         });
     }
 
-    private void requireTitleFree(long classId, String title, String allowExisting) {
-        for (String existing : homeworkDao.itemTitles(classId)) {
+    private void requireTitleFree(AppDatabase classDb, long classId, String title,
+                                  String allowExisting) {
+        for (String existing : classDb.homeworkDao().itemTitles(classId)) {
             if (existing != null && existing.equals(title)
                     && (allowExisting == null || !allowExisting.equals(title))) {
                 throw new IllegalArgumentException("已经有一个叫「" + title + "」的作业项");
@@ -451,39 +518,44 @@ public class AppRepository {
      */
     public void addHomeworkDay(long classId, String itemTitle, String subject, String note,
                                long createdAt, Callback<Long> callback) {
-        run(callback, () -> insertDay(classId, itemTitle, subject, note, createdAt));
+        run(callback, () -> insertDay(classDb(classId), classId, itemTitle, subject, note,
+                createdAt));
     }
 
     /** 扫码前的兜底：今天已经有这一项就复用最近加的那一列，没有才建。 */
     public void ensureTodayDay(long classId, String itemTitle, String subject,
                                Callback<Long> callback) {
         run(callback, () -> {
+            AppDatabase classDb = classDb(classId);
             int today = DayKey.today();
-            List<HomeworkSummary> days = homeworkDao.summariesByItem(classId, itemTitle);
+            List<HomeworkSummary> days = classDb.homeworkDao().summariesByItem(classId,
+                    itemTitle);
             // 倒着找：同一天可能排过多次，扫码应该落在刚加的那一列上
             for (int i = days.size() - 1; i >= 0; i--) {
                 if (DayKey.of(days.get(i).createdAt) == today) {
                     return days.get(i).id;
                 }
             }
-            return insertDay(classId, itemTitle, subject, null);
+            return insertDay(classDb, classId, itemTitle, subject, null);
         });
     }
 
-    private long insertDay(long classId, String title, String subject, String note) {
-        return insertDay(classId, title, subject, note, System.currentTimeMillis());
+    private long insertDay(AppDatabase classDb, long classId, String title, String subject,
+                           String note) {
+        return insertDay(classDb, classId, title, subject, note, System.currentTimeMillis());
     }
 
-    private long insertDay(long classId, String title, String subject, String note,
-                           long createdAt) {
+    private long insertDay(AppDatabase classDb, long classId, String title, String subject,
+                           String note, long createdAt) {
         long now = System.currentTimeMillis();
         Homework homework = Homework.create(classId, title, subject,
                 note == null || note.trim().isEmpty() ? null : note.trim(), 1, 0L, now);
         // createdAt 决定列日期与补交判定，updatedAt 必须保持当前时间供云端增量同步
         homework.createdAt = createdAt > 0 ? createdAt : now;
         homework.updatedAt = now;
-        long id = homeworkDao.insert(homework);
-        enqueue(OutboxEntry.TYPE_HOMEWORK, id, "upsert", String.valueOf(classId));
+        long id = classDb.homeworkDao().insert(homework);
+        enqueueInClass(classDb, OutboxEntry.TYPE_HOMEWORK, id, "upsert",
+                String.valueOf(classId));
         return id;
     }
 
@@ -500,11 +572,13 @@ public class AppRepository {
     public void createHomework(long classId, String title, String subject, String note, int pages,
                                long dueAt, Callback<Long> callback) {
         run(callback, () -> {
+            AppDatabase classDb = classDb(classId);
             long now = System.currentTimeMillis();
             Homework homework = Homework.create(classId, title.trim(), subject, note, pages,
                     dueAt, now);
-            long id = homeworkDao.insert(homework);
-            enqueue(OutboxEntry.TYPE_HOMEWORK, id, "upsert", String.valueOf(classId));
+            long id = classDb.homeworkDao().insert(homework);
+            enqueueInClass(classDb, OutboxEntry.TYPE_HOMEWORK, id, "upsert",
+                    String.valueOf(classId));
             return id;
         });
     }
@@ -513,6 +587,7 @@ public class AppRepository {
     public void renameHomeworkItem(long classId, String oldTitle, String newTitle,
                                    Callback<Void> callback) {
         run(callback, () -> {
+            AppDatabase classDb = classDb(classId);
             String name = newTitle == null ? "" : newTitle.trim();
             if (name.isEmpty()) {
                 throw new IllegalArgumentException("作业名称不能为空");
@@ -520,35 +595,38 @@ public class AppRepository {
             if (name.equals(oldTitle)) {
                 return null;
             }
-            requireTitleFree(classId, name, oldTitle);
+            requireTitleFree(classDb, classId, name, oldTitle);
             long now = System.currentTimeMillis();
-            homeworkDao.renameItem(classId, oldTitle, name, now);
-            for (Homework homework : homeworkDao.daysOfItem(classId, name)) {
-                enqueue(OutboxEntry.TYPE_HOMEWORK, homework.id, "upsert", String.valueOf(classId));
+            classDb.homeworkDao().renameItem(classId, oldTitle, name, now);
+            for (Homework homework : classDb.homeworkDao().daysOfItem(classId, name)) {
+                enqueueInClass(classDb, OutboxEntry.TYPE_HOMEWORK, homework.id, "upsert",
+                        String.valueOf(classId));
             }
             return null;
         });
     }
 
-    public void updateHomeworkNote(long homeworkId, String note, Callback<Void> callback) {
+    public void updateHomeworkNote(long classId, long homeworkId, String note,
+                                   Callback<Void> callback) {
         run(callback, () -> {
-            homeworkDao.updateNote(homeworkId,
+            classDb(classId).homeworkDao().updateNote(homeworkId,
                     note == null || note.trim().isEmpty() ? null : note.trim(),
                     System.currentTimeMillis());
             return null;
         });
     }
 
-    public void deleteHomework(long homeworkId, Callback<Void> callback) {
+    public void deleteHomework(long classId, long homeworkId, Callback<Void> callback) {
         run(callback, () -> {
-            Homework homework = homeworkDao.byId(homeworkId);
+            AppDatabase classDb = classDb(classId);
+            Homework homework = classDb.homeworkDao().byId(homeworkId);
             if (homework != null && homework.remoteId != null) {
-                enqueue(OutboxEntry.TYPE_HOMEWORK, homeworkId, "delete",
-                        String.valueOf(homework.classId));
+                enqueueInClass(classDb, OutboxEntry.TYPE_HOMEWORK, homeworkId, "delete",
+                        String.valueOf(classId));
             } else {
-                outboxDao.deleteByEntity(OutboxEntry.TYPE_HOMEWORK, homeworkId);
+                classDb.outboxDao().deleteByEntity(OutboxEntry.TYPE_HOMEWORK, homeworkId);
             }
-            homeworkDao.hardDelete(homeworkId);
+            classDb.homeworkDao().hardDelete(homeworkId);
             return null;
         });
     }
@@ -556,15 +634,16 @@ public class AppRepository {
     /** 删除整个作业项（连同所有列与收缴记录，由外键级联）。 */
     public void deleteHomeworkItem(long classId, String itemTitle, Callback<Void> callback) {
         run(callback, () -> {
-            for (Homework homework : homeworkDao.daysOfItem(classId, itemTitle)) {
+            AppDatabase classDb = classDb(classId);
+            for (Homework homework : classDb.homeworkDao().daysOfItem(classId, itemTitle)) {
                 if (homework.remoteId != null) {
-                    enqueue(OutboxEntry.TYPE_HOMEWORK, homework.id, "delete",
+                    enqueueInClass(classDb, OutboxEntry.TYPE_HOMEWORK, homework.id, "delete",
                             String.valueOf(classId));
                 } else {
-                    outboxDao.deleteByEntity(OutboxEntry.TYPE_HOMEWORK, homework.id);
+                    classDb.outboxDao().deleteByEntity(OutboxEntry.TYPE_HOMEWORK, homework.id);
                 }
             }
-            homeworkDao.hardDeleteItem(classId, itemTitle);
+            classDb.homeworkDao().hardDeleteItem(classId, itemTitle);
             return null;
         });
     }
@@ -575,9 +654,9 @@ public class AppRepository {
      * 记录一次收缴。返回 true 表示本次确实新增（用于提示音与高亮），
      * false 表示数据库里已有记录（界面仍会显示名字，但计入「已记录」）。
      */
-    public void markSubmitted(long homeworkId, long studentId, String payload,
+    public void markSubmitted(long classId, long homeworkId, long studentId, String payload,
                               Callback<Boolean> callback) {
-        run(callback, () -> markSubmittedBlocking(homeworkId, studentId, payload));
+        run(callback, () -> markSubmittedBlocking(classId, homeworkId, studentId, payload));
     }
 
     /**
@@ -586,30 +665,35 @@ public class AppRepository {
      *
      * :returns: true 表示新增了一条收缴记录
      */
-    public boolean markSubmittedBlocking(long homeworkId, long studentId, String payload) {
-        Homework homework = homeworkDao.byId(homeworkId);
+    public boolean markSubmittedBlocking(long classId, long homeworkId, long studentId,
+                                         String payload) {
+        AppDatabase classDb = classDb(classId);
+        Homework homework = classDb.homeworkDao().byId(homeworkId);
         int status = homework != null && DayKey.isLate(homework.createdAt, 0)
                 ? Submission.STATUS_LATE : Submission.STATUS_ON_TIME;
-        return markSubmittedBlocking(homeworkId, studentId, payload, status);
+        return markSubmittedBlocking(classId, homeworkId, studentId, payload, status);
     }
 
-    public boolean markSubmittedBlocking(long homeworkId, long studentId, String payload,
-                                         int status) {
-        Submission existing = submissionDao.find(homeworkId, studentId);
+    public boolean markSubmittedBlocking(long classId, long homeworkId, long studentId,
+                                         String payload, int status) {
+        AppDatabase classDb = classDb(classId);
+        Submission existing = classDb.submissionDao().find(homeworkId, studentId);
         if (existing != null) {
             if (existing.status != status) {
-                submissionDao.updateStatus(homeworkId, studentId, status);
-                enqueue(OutboxEntry.TYPE_SUBMISSION, submissionOutboxKey(homeworkId, studentId),
-                        "upsert", homeworkId + ":" + studentId);
+                classDb.submissionDao().updateStatus(homeworkId, studentId, status);
+                enqueueInClass(classDb, OutboxEntry.TYPE_SUBMISSION,
+                        submissionOutboxKey(homeworkId, studentId), "upsert",
+                        homeworkId + ":" + studentId);
             }
             return false;
         }
         Submission submission = Submission.create(
                 homeworkId, studentId, payload, prefs.getDeviceName(),
                 System.currentTimeMillis(), status);
-        submissionDao.insert(submission);
-        enqueue(OutboxEntry.TYPE_SUBMISSION, submissionOutboxKey(homeworkId, studentId),
-                "upsert", homeworkId + ":" + studentId);
+        classDb.submissionDao().insert(submission);
+        enqueueInClass(classDb, OutboxEntry.TYPE_SUBMISSION,
+                submissionOutboxKey(homeworkId, studentId), "upsert",
+                homeworkId + ":" + studentId);
         return true;
     }
 
@@ -618,9 +702,10 @@ public class AppRepository {
      *
      * :returns: true 表示新增
      */
-    public void recordSubmission(long homeworkId, long studentId, int status,
+    public void recordSubmission(long classId, long homeworkId, long studentId, int status,
                                  Callback<Boolean> callback) {
-        run(callback, () -> markSubmittedBlocking(homeworkId, studentId, "manual", status));
+        run(callback, () -> markSubmittedBlocking(classId, homeworkId, studentId, "manual",
+                status));
     }
 
     /**
@@ -633,53 +718,120 @@ public class AppRepository {
 
     public void listUnsubmitted(long homeworkId, long classId,
                                 Callback<List<Student>> callback) {
-        run(callback, () -> submissionDao.listUnsubmitted(homeworkId, classId));
+        run(callback, () -> classDb(classId).submissionDao()
+                .listUnsubmitted(homeworkId, classId));
     }
 
     public void listSubmitted(long homeworkId, long classId,
                               Callback<List<Student>> callback) {
-        run(callback, () -> submissionDao.listSubmitted(homeworkId, classId));
+        run(callback, () -> classDb(classId).submissionDao()
+                .listSubmitted(homeworkId, classId));
     }
 
     public void listLeave(long homeworkId, long classId, Callback<List<Student>> callback) {
-        run(callback, () -> submissionDao.listLeave(homeworkId, classId));
+        run(callback, () -> classDb(classId).submissionDao().listLeave(homeworkId, classId));
     }
 
     public void listLate(long homeworkId, long classId, Callback<List<Student>> callback) {
-        run(callback, () -> submissionDao.listLate(homeworkId, classId));
+        run(callback, () -> classDb(classId).submissionDao().listLate(homeworkId, classId));
     }
 
     public void listSubjects(long classId, Callback<List<String>> callback) {
-        run(callback, () -> submissionDao.listSubjects(classId));
+        run(callback, () -> classDb(classId).submissionDao().listSubjects(classId));
     }
 
     public void listSubjectCells(String subject, long classId, long start, long end,
                                  Callback<List<SubjectCell>> callback) {
-        run(callback, () -> submissionDao.listSubjectCells(
+        run(callback, () -> classDb(classId).submissionDao().listSubjectCells(
                 subject == null ? "" : subject, classId, start, end));
     }
 
-    public void undoSubmission(long homeworkId, long studentId, Callback<Void> callback) {
+    public void undoSubmission(long classId, long homeworkId, long studentId,
+                               Callback<Void> callback) {
         run(callback, () -> {
-            submissionDao.delete(homeworkId, studentId);
-            outboxDao.deleteByEntity(OutboxEntry.TYPE_SUBMISSION,
+            AppDatabase classDb = classDb(classId);
+            classDb.submissionDao().delete(homeworkId, studentId);
+            classDb.outboxDao().deleteByEntity(OutboxEntry.TYPE_SUBMISSION,
                     submissionOutboxKey(homeworkId, studentId));
             return null;
         });
     }
 
     public void studentByNo(long classId, String studentNo, Callback<Student> callback) {
-        run(callback, () -> studentDao.findByNo(classId, studentNo));
+        run(callback, () -> classDb(classId).studentDao().findByNo(classId, studentNo));
+    }
+
+    // ------------------------------------------------------------------ 扫码辅助
+
+    /** 当前班级记录；只能在 IO 线程调用。 */
+    public SchoolClass loadClassBlocking(long classId) {
+        return classDao.byId(classId);
+    }
+
+    /** 当前未删除的全部班级；只能在 IO 线程调用。 */
+    public List<SchoolClass> activeClassesBlocking() {
+        return classDao.list();
+    }
+
+    /** 在本班库里按学号查学生；只能在 IO 线程调用。 */
+    public Student findStudentBlocking(long classId, String studentNo) {
+        return classDb(classId).studentDao().findByNo(classId, studentNo);
+    }
+
+    /**
+     * 按二维码里的班级标识找其他班级；找不到班级时返回 null。
+     * 命中班级后顺带按学号找人，用于通知里显示具体学生。
+     */
+    public OtherClassHit findOtherClassByCodeBlocking(String classCode, long excludeClassId,
+                                                      String studentNo) {
+        for (SchoolClass schoolClass : classDao.list()) {
+            if (schoolClass.id == excludeClassId
+                    || !ClassQrCode.matches(classCode, schoolClass)) {
+                continue;
+            }
+            Student student = null;
+            if (studentNo != null && !studentNo.isEmpty()) {
+                student = classDb(schoolClass.id).studentDao()
+                        .findByNo(schoolClass.id, studentNo);
+            }
+            return new OtherClassHit(schoolClass, student);
+        }
+        return null;
+    }
+
+    /** 旧版二维码没有班级标识时，回退到跨班按学号查找。 */
+    public OtherClassHit findStudentInOtherClassBlocking(long excludeClassId, String studentNo) {
+        if (studentNo == null || studentNo.isEmpty()) {
+            return null;
+        }
+        for (SchoolClass schoolClass : classDao.list()) {
+            if (schoolClass.id == excludeClassId) {
+                continue;
+            }
+            Student student = classDb(schoolClass.id).studentDao()
+                    .findByNo(schoolClass.id, studentNo);
+            if (student != null) {
+                return new OtherClassHit(schoolClass, student);
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ 发件箱
 
     public void pendingSyncCount(Callback<Integer> callback) {
-        run(callback, () -> outboxDao.count());
+        run(callback, this::pendingOutboxCountBlocking);
     }
 
-    public void enqueue(String type, long localId, String op, String detail) {
-        outboxDao.insert(OutboxEntry.create(type, localId, op, detail,
-                System.currentTimeMillis()));
+    /** 主库班级级发件箱 + 所有班级库发件箱的数量；只能在 IO 线程调用。 */
+    public int pendingOutboxCountBlocking() {
+        int count = db.outboxDao().countByType(OutboxEntry.TYPE_CLASS);
+        for (SchoolClass schoolClass : classDao.listAll()) {
+            if (!classStore.exists(schoolClass.id)) {
+                continue;
+            }
+            count += classDb(schoolClass.id).outboxDao().count();
+        }
+        return count;
     }
 }

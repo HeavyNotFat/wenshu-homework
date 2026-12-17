@@ -19,7 +19,9 @@ import java.util.List;
 
 import cn.cqjszx.wenshu.R;
 import cn.cqjszx.wenshu.WenShuApp;
+import cn.cqjszx.wenshu.crypto.ClassQrCode;
 import cn.cqjszx.wenshu.crypto.QrCrypto;
+import cn.cqjszx.wenshu.data.entity.SchoolClass;
 import cn.cqjszx.wenshu.data.entity.Student;
 import cn.cqjszx.wenshu.data.prefs.AppPrefs;
 import cn.cqjszx.wenshu.data.repo.AppRepository;
@@ -89,6 +91,32 @@ public class QrSheetActivity extends BaseActivity {
 
     private void loadStudents() {
         showBusy(getString(R.string.loading));
+        repository.loadClass(classId, new Callback<SchoolClass>() {
+            @Override
+            public void onSuccess(SchoolClass value) {
+                if (value == null) {
+                    dismissBusy();
+                    toast(getString(R.string.qr_no_students));
+                    finish();
+                    return;
+                }
+                if (value.name != null && !value.name.isEmpty()) {
+                    className = value.name;
+                    binding.toolbar.setTitle(className + " · " + getString(R.string.qr_title));
+                }
+                loadStudents(value);
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                dismissBusy();
+                Dialogs.showError(QrSheetActivity.this, error);
+                finish();
+            }
+        });
+    }
+
+    private void loadStudents(final SchoolClass schoolClass) {
         repository.listStudents(classId, new Callback<List<Student>>() {
             @Override
             public void onSuccess(List<Student> value) {
@@ -98,7 +126,7 @@ public class QrSheetActivity extends BaseActivity {
                     finish();
                     return;
                 }
-                buildEntries(value);
+                buildEntries(value, schoolClass);
             }
 
             @Override
@@ -111,14 +139,14 @@ public class QrSheetActivity extends BaseActivity {
     }
 
     /** 逐个学生加密并生成二维码矩阵，全部放在 IO 线程，避免卡住列表动画。 */
-    private void buildEntries(List<Student> students) {
+    private void buildEntries(List<Student> students, SchoolClass schoolClass) {
         showBusy(getString(R.string.qr_generating));
+        final String classCode = ClassQrCode.current(schoolClass);
         repository.run(() -> {
             List<QrSheetRenderer.Entry> built = new ArrayList<>();
-            long issuedAt = System.currentTimeMillis() / 1000L;
             for (Student student : students) {
                 try {
-                    String payload = qrCrypto.encrypt(student.studentNo, issuedAt);
+                    String payload = qrCrypto.encryptForClass(student.studentNo, classCode);
                     QrEncoder.Matrix matrix = QrEncoder.build(payload);
                     built.add(new QrSheetRenderer.Entry(student.studentNo, student.name, matrix));
                 } catch (RuntimeException e) {

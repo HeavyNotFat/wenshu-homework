@@ -33,12 +33,18 @@ public final class AppPrefs {
     private static final String KEY_THEME = "app_theme";
     private static final String KEY_PHONE = "phone";
     private static final String KEY_AUTH_SKIPPED = "auth_skipped";
+    private static final String KEY_CLASS_DB_SPLIT = "class_db_split_v1";
 
     private final SharedPreferences prefs;
 
     public AppPrefs(Context context) {
+        this(context, FILE);
+    }
+
+    /** 指定偏好文件名，供隔离迁移测试等场景使用。 */
+    public AppPrefs(Context context, String fileName) {
         this.prefs = context.getApplicationContext()
-                .getSharedPreferences(FILE, Context.MODE_PRIVATE);
+                .getSharedPreferences(fileName, Context.MODE_PRIVATE);
     }
 
     public String getBaseUrl() {
@@ -263,5 +269,15 @@ public final class AppPrefs {
 
     public void setLastHomeworkId(long id) {
         prefs.edit().putLong(KEY_LAST_HOMEWORK, id).apply();
+    }
+
+    /** 旧版单库数据是否已经拆分到每班独立的数据库文件。 */
+    public boolean isClassDbSplitDone() {
+        return prefs.getBoolean(KEY_CLASS_DB_SPLIT, false);
+    }
+
+    public void setClassDbSplitDone(boolean value) {
+        // 迁移要先落盘标记再清空旧表，避免进程被杀后下次把空旧表当成数据源
+        prefs.edit().putBoolean(KEY_CLASS_DB_SPLIT, value).commit();
     }
 }

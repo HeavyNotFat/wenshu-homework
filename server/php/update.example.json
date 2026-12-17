@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "2.7",
-  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.7.apk",
-  "notes": "扫码只认中心十字下的二维码并清理旧结果，斜扫不再串到旁边同学；「额外批改」支持自定义日期时间；打开应用自动检查并提示更新。",
+  "versionCode": 20,
+  "versionName": "2.8",
+  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.8.apk",
+  "notes": "每班独立数据库并自动迁移旧数据；扫码恢复全屏识别，扫到其他班二维码顶部提示一次；新版二维码带班级标识。",
   "size": 0
 }

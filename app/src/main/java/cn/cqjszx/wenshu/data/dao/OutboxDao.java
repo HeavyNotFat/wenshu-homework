@@ -18,6 +18,12 @@ public interface OutboxDao {
     @Query("SELECT * FROM sync_outbox ORDER BY createdAt LIMIT :limit")
     List<OutboxEntry> head(int limit);
 
+    @Query("SELECT * FROM sync_outbox WHERE entityType = :type ORDER BY createdAt LIMIT :limit")
+    List<OutboxEntry> headByType(String type, int limit);
+
+    @Query("SELECT * FROM sync_outbox ORDER BY id")
+    List<OutboxEntry> all();
+
     @Query("SELECT COUNT(*) FROM sync_outbox")
     int count();
 
@@ -32,4 +38,7 @@ public interface OutboxDao {
 
     @Query("DELETE FROM sync_outbox WHERE entityType = :type AND localId = :localId")
     void deleteByEntity(String type, long localId);
+
+    @Query("DELETE FROM sync_outbox")
+    void clear();
 }

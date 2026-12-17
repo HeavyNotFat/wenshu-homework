@@ -17,6 +17,9 @@ public interface SubmissionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     long insert(Submission submission);
 
+    @Query("SELECT * FROM submissions")
+    List<Submission> all();
+
     @Query("SELECT * FROM submissions WHERE homeworkId = :homeworkId AND studentId = :studentId")
     Submission find(long homeworkId, long studentId);
 

@@ -66,7 +66,7 @@ public class SheetLayoutTest {
 
     @Test
     public void printedQrKeepsPresetSize() {
-        // 典型载荷（约 82 字符）编出来是 37 模块的版本
+        // 典型载荷（带班级标识后约 82 字符）编出来仍是 37 模块的版本
         assertQrAround(35f, SheetLayout.forPreset(SheetLayout.Preset.LARGE, DPI));
         assertQrAround(30f, SheetLayout.forPreset(SheetLayout.Preset.MEDIUM, DPI));
         assertQrAround(25f, SheetLayout.forPreset(SheetLayout.Preset.COMPACT, DPI));

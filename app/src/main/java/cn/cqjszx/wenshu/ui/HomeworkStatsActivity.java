@@ -477,7 +477,7 @@ public class HomeworkStatsActivity extends BaseActivity {
     private void editDayNote(HomeworkSummary day) {
         String hint = getString(R.string.homework_note_hint);
         Dialogs.promptText(this, DayKey.label(day.createdAt) + " · " + hint, hint,
-                day.note, false, text -> repository.updateHomeworkNote(day.id, text,
+                day.note, false, text -> repository.updateHomeworkNote(classId, day.id, text,
                         new Callback<Void>() {
                             @Override
                             public void onSuccess(Void value) {
@@ -494,7 +494,7 @@ public class HomeworkStatsActivity extends BaseActivity {
     private void confirmDeleteDay(HomeworkSummary day) {
         Dialogs.confirm(this, getString(R.string.action_delete),
                 getString(R.string.homework_delete_day_confirm, DayKey.label(day.createdAt)),
-                () -> repository.deleteHomework(day.id, new Callback<Void>() {
+                () -> repository.deleteHomework(classId, day.id, new Callback<Void>() {
                     @Override
                     public void onSuccess(Void value) {
                         toast(getString(R.string.deleted));
@@ -532,7 +532,8 @@ public class HomeworkStatsActivity extends BaseActivity {
     private void saveStatus(int studentIndex, int dayIndex, int status) {
         long homeworkId = stats.days.get(dayIndex).id;
         long studentId = stats.students.get(studentIndex).id;
-        repository.recordSubmission(homeworkId, studentId, status, new Callback<Boolean>() {
+        repository.recordSubmission(classId, homeworkId, studentId, status,
+                new Callback<Boolean>() {
             @Override
             public void onSuccess(Boolean value) {
                 toast(getString(R.string.cell_saved));
@@ -549,7 +550,7 @@ public class HomeworkStatsActivity extends BaseActivity {
     private void clearStatus(int studentIndex, int dayIndex) {
         long homeworkId = stats.days.get(dayIndex).id;
         long studentId = stats.students.get(studentIndex).id;
-        repository.undoSubmission(homeworkId, studentId, new Callback<Void>() {
+        repository.undoSubmission(classId, homeworkId, studentId, new Callback<Void>() {
             @Override
             public void onSuccess(Void value) {
                 toast(getString(R.string.cell_saved));
