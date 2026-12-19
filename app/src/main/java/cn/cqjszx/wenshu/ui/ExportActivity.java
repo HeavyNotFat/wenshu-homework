@@ -65,7 +65,7 @@ public class ExportActivity extends BaseActivity {
         binding.toolbar.setNavigationOnClickListener(v -> finish());
         binding.exportFileName.setText(displayName);
         binding.exportFileMeta.setText(getString(R.string.export_size, formatSize(size))
-                + " · " + getString(R.string.export_location));
+                + "，" + getString(R.string.export_location));
         binding.exportStats.setText(getString(R.string.report_summary_short,
                 submitted, unsubmitted));
         binding.shareButton.setOnClickListener(v -> ShareUtils.shareFile(this, fileUri,

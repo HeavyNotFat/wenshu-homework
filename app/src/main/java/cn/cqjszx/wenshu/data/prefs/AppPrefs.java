@@ -30,6 +30,9 @@ public final class AppPrefs {
     private static final String KEY_PHONE = "phone";
     private static final String KEY_AUTH_SKIPPED = "auth_skipped";
     private static final String KEY_CLASS_DB_SPLIT = "class_db_split_v1";
+    private static final String KEY_SCANNER_CURSOR_PREFIX = "scanner_cursor_";
+    private static final String KEY_SCANNER_ADDRESS = "scanner_address";
+    private static final String KEY_SCANNER_NAME = "scanner_name";
 
     private final SharedPreferences prefs;
 
@@ -228,5 +231,60 @@ public final class AppPrefs {
     public void setClassDbSplitDone(boolean value) {
         // 迁移要先落盘标记再清空旧表，避免进程被杀后下次把空旧表当成数据源
         prefs.edit().putBoolean(KEY_CLASS_DB_SPLIT, value).commit();
+    }
+
+    /** 已配对扫码机的 BLE 地址；扫码页会自动用它重连。 */
+    public String getScannerAddress() {
+        return prefs.getString(KEY_SCANNER_ADDRESS, "");
+    }
+
+    /** 已配对扫码机的显示名称。 */
+    public String getScannerName() {
+        return prefs.getString(KEY_SCANNER_NAME, "");
+    }
+
+    public boolean hasPairedScanner() {
+        return !getScannerAddress().isEmpty();
+    }
+
+    public void setScannerPairing(String address, String name) {
+        String cleanAddress = address == null ? "" : address.trim();
+        if (cleanAddress.isEmpty()) {
+            prefs.edit()
+                    .remove(KEY_SCANNER_ADDRESS)
+                    .remove(KEY_SCANNER_NAME)
+                    .apply();
+            return;
+        }
+        prefs.edit()
+                .putString(KEY_SCANNER_ADDRESS, cleanAddress)
+                .putString(KEY_SCANNER_NAME, name == null ? "" : name.trim())
+                .apply();
+    }
+
+    /**
+     * 读取这台扫码机在本次启动中已经处理到的事件序号。
+     *
+     * @param deviceId 扫码机硬件地址
+     * @param boot 扫码机本次启动的随机标识，重启后缓存清空
+     * @return 已处理的最大序号，首次连接为 0
+     */
+    public long getScannerCursor(String deviceId, String boot) {
+        if (deviceId == null || deviceId.isEmpty() || boot == null || boot.isEmpty()) {
+            return 0L;
+        }
+        return prefs.getLong(cursorKey(deviceId, boot), 0L);
+    }
+
+    /** 记录已处理序号，手机重连时从下一个事件继续补传。 */
+    public void setScannerCursor(String deviceId, String boot, long seq) {
+        if (deviceId == null || deviceId.isEmpty() || boot == null || boot.isEmpty()) {
+            return;
+        }
+        prefs.edit().putLong(cursorKey(deviceId, boot), Math.max(0L, seq)).apply();
+    }
+
+    private static String cursorKey(String deviceId, String boot) {
+        return KEY_SCANNER_CURSOR_PREFIX + deviceId + "_" + boot;
     }
 }

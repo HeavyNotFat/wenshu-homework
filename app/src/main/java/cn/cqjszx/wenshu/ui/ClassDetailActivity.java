@@ -275,6 +275,10 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
 
     /** 扫码总是扫「今天」这一列：没有就新建，有了直接复用最近加的那一列。 */
     private void scanToday(HomeworkItem item) {
+        scanToday(item, false);
+    }
+
+    private void scanToday(HomeworkItem item, boolean machineOnly) {
         repository.ensureTodayDay(classId, item.title, item.subject,
                 new Callback<Long>() {
                     @Override
@@ -290,7 +294,8 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
                                         if (day == null) {
                                             return;
                                         }
-                                        openScan(day.id, item.title, DayKey.label(day.createdAt));
+                                        openScan(day.id, item.title, DayKey.label(day.createdAt),
+                                                machineOnly);
                                     }
 
                                     @Override
@@ -307,12 +312,13 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
                 });
     }
 
-    private void openScan(long homeworkId, String title, String dayLabel) {
+    private void openScan(long homeworkId, String title, String dayLabel, boolean machineOnly) {
         Intent intent = new Intent(this, ScanActivity.class);
         intent.putExtra(ScanActivity.EXTRA_HOMEWORK_ID, homeworkId);
         intent.putExtra(ScanActivity.EXTRA_CLASS_ID, classId);
         intent.putExtra(ScanActivity.EXTRA_CLASS_NAME, className);
-        intent.putExtra(ScanActivity.EXTRA_HOMEWORK_TITLE, title + " · " + dayLabel);
+        intent.putExtra(ScanActivity.EXTRA_HOMEWORK_TITLE, title + "，" + dayLabel);
+        intent.putExtra(ScanActivity.EXTRA_MACHINE_ONLY, machineOnly);
         startActivity(intent);
     }
 
@@ -354,13 +360,23 @@ public class ClassDetailActivity extends BaseActivity implements HomeworkAdapter
 
     @Override
     public void onScan(HomeworkItem item) {
-        scanToday(item);
+        scanToday(item, false);
+    }
+
+    @Override
+    public void onMachineScan(HomeworkItem item) {
+        if (prefs == null || !prefs.hasPairedScanner()) {
+            toast(getString(R.string.scan_scanner_pair_first));
+            startActivity(new Intent(this, ScannerSettingsActivity.class));
+            return;
+        }
+        scanToday(item, true);
     }
 
     /** 卡片上的「额外批改」：按选定时间给这一项新开一列，同一天连点几次就加几列。 */
     @Override
     public void onAddDay(HomeworkItem item) {
-        Dialogs.promptExtraGrading(this, getString(R.string.homework_add_day) + " · " + item.title,
+        Dialogs.promptExtraGrading(this, getString(R.string.homework_add_day) + "，" + item.title,
                 "", (time, note) -> repository.addHomeworkDay(classId, item.title, item.subject,
                         note, time, new Callback<Long>() {
                             @Override

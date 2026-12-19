@@ -2,6 +2,7 @@ package cn.cqjszx.wenshu.ui.widget;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.text.TextUtils;
@@ -65,9 +66,10 @@ public final class DropdownMenu {
         }
         Context context = anchor.getContext();
         float density = context.getResources().getDisplayMetrics().density;
-        int pad = Math.round(6 * density);
-        int optionHeight = Math.round(46 * density);
-        int maxListHeight = Math.round(280 * density);
+        int pad = Math.round(4 * density);
+        int optionHeight = Math.round(40 * density);
+        int maxListHeight = Math.round(240 * density);
+        Typeface mediumTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -79,9 +81,10 @@ public final class DropdownMenu {
             TextView header = new TextView(context);
             header.setText(title);
             header.setTextSize(12f);
+            header.setTypeface(mediumTypeface);
             header.setTextColor(ContextCompat.getColor(context, R.color.on_surface_variant));
-            header.setPadding(Math.round(16 * density), Math.round(10 * density),
-                    Math.round(16 * density), Math.round(4 * density));
+            header.setPadding(Math.round(14 * density), Math.round(8 * density),
+                    Math.round(14 * density), Math.round(2 * density));
             root.addView(header);
         }
 
@@ -97,18 +100,19 @@ public final class DropdownMenu {
             Item item = items.get(i);
             TextView row = new TextView(context);
             row.setText(item.label);
-            row.setTextSize(15f);
+            row.setTextSize(14f);
+            row.setTypeface(mediumTypeface);
             row.setSingleLine(true);
             row.setEllipsize(TextUtils.TruncateAt.END);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Math.round(16 * density), 0, Math.round(16 * density), 0);
+            row.setPadding(Math.round(14 * density), 0, Math.round(14 * density), 0);
             row.setBackgroundResource(R.drawable.bg_dropdown_item);
             int color = item.colorRes == 0
                     ? ContextCompat.getColor(context, R.color.on_surface)
                     : ContextCompat.getColor(context, item.colorRes);
             row.setTextColor(color);
             if (item.selected) {
-                row.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                row.setTypeface(mediumTypeface, Typeface.BOLD);
                 row.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
                         R.drawable.ic_check_circle, 0);
                 row.setCompoundDrawablePadding(Math.round(8 * density));
@@ -134,8 +138,32 @@ public final class DropdownMenu {
                 LinearLayout.LayoutParams.MATCH_PARENT, listHeight));
 
         int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
-        int width = Math.max(Math.round(216 * density),
-                Math.min(Math.round(280 * density), screenWidth - Math.round(32 * density)));
+        int margin = Math.round(12 * density);
+        int maxWidth = screenWidth - margin * 2;
+        Paint measure = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float scaledDensity = context.getResources().getDisplayMetrics().scaledDensity;
+        float contentWidth = 0f;
+        if (title != null && !title.trim().isEmpty()) {
+            measure.setTypeface(mediumTypeface);
+            measure.setTextSize(12f * scaledDensity);
+            contentWidth = Math.max(contentWidth,
+                    measure.measureText(title) + 28 * density);
+        }
+        for (Item item : items) {
+            measure.setTypeface(item.selected
+                    ? Typeface.create(mediumTypeface, Typeface.BOLD) : mediumTypeface);
+            measure.setTextSize(14f * scaledDensity);
+            float text = measure.measureText(item.label);
+            float icon = item.selected ? 32 * density : 0f;
+            contentWidth = Math.max(contentWidth, text + icon + 28 * density);
+        }
+        int minWidth = Math.round(80 * density);
+        int anchorWidth = anchor.getWidth();
+        int width = Math.max(minWidth, Math.min(maxWidth, (int) Math.ceil(contentWidth)));
+        // 按钮型入口跟随入口宽度，避免菜单和入口左右错位；小图标入口只按内容收窄。
+        if (anchorWidth > width && anchorWidth <= maxWidth) {
+            width = anchorWidth;
+        }
         PopupWindow popup = new PopupWindow(root, width,
                 ViewGroup.LayoutParams.WRAP_CONTENT, true);
         holder[0] = popup;
@@ -147,8 +175,11 @@ public final class DropdownMenu {
 
         int[] location = new int[2];
         anchor.getLocationOnScreen(location);
-        int margin = Math.round(12 * density);
         int left = location[0];
+        if (width > anchorWidth) {
+            // 小图标入口用右对齐，菜单不会向右超出屏幕。
+            left = location[0] + anchorWidth - width;
+        }
         if (left + width > screenWidth - margin) {
             left = screenWidth - margin - width;
         }

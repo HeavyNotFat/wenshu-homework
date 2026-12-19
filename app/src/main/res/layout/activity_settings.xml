@@ -25,15 +25,45 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingBottom="28dp">
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="18dp">
 
             <cn.cqjszx.wenshu.ui.widget.GlassCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_scanner"
+                    android:textAppearance="@style/TextAppearance.WenShu.Section" />
+
+                <TextView
+                    android:id="@+id/scannerSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/settings_scanner_summary_unpaired"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/scannerSettingsButton"
+                    style="@style/Widget.WenShu.Button.Outlined.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/settings_scanner_manage" />
+            </cn.cqjszx.wenshu.ui.widget.GlassCardView>
+
+            <cn.cqjszx.wenshu.ui.widget.GlassCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical"
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -45,21 +75,21 @@
                     android:id="@+id/scanSoundSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:minHeight="48dp"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="40dp"
                     android:text="@string/settings_scan_sound" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/scanVibrationSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="40dp"
                     android:text="@string/settings_scan_vibration" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/settings_qr_layout"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
@@ -75,9 +105,9 @@
             <cn.cqjszx.wenshu.ui.widget.GlassCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -89,14 +119,14 @@
                     android:id="@+id/reduceTransparencySwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:minHeight="48dp"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="40dp"
                     android:text="@string/settings_reduce_transparency" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/settings_theme"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
@@ -110,7 +140,7 @@
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/themeAurora"
-                        style="@style/Widget.Material3.Chip.Filter"
+                        style="@style/Widget.WenShu.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checkable="true"
@@ -118,7 +148,7 @@
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/themeMint"
-                        style="@style/Widget.Material3.Chip.Filter"
+                        style="@style/Widget.WenShu.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checkable="true"
@@ -126,7 +156,7 @@
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/themeSunset"
-                        style="@style/Widget.Material3.Chip.Filter"
+                        style="@style/Widget.WenShu.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checkable="true"
@@ -134,7 +164,7 @@
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/themeSlate"
-                        style="@style/Widget.Material3.Chip.Filter"
+                        style="@style/Widget.WenShu.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checkable="true"
@@ -145,9 +175,9 @@
             <cn.cqjszx.wenshu.ui.widget.GlassCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -159,7 +189,7 @@
                     android:id="@+id/autoSyncSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/settings_auto_sync" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -183,10 +213,10 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/syncNowButton"
-                    style="@style/Widget.WenShu.Button.Outlined"
+                    style="@style/Widget.WenShu.Button.Outlined.Positive"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/settings_sync_now"
                     app:icon="@drawable/ic_sync" />
             </cn.cqjszx.wenshu.ui.widget.GlassCardView>
@@ -194,9 +224,9 @@
             <cn.cqjszx.wenshu.ui.widget.GlassCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -208,7 +238,7 @@
                     style="@style/Widget.WenShu.TextField"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:hint="@string/settings_server_url">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -223,13 +253,13 @@
                     android:id="@+id/loginStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:textAppearance="@style/TextAppearance.WenShu.Caption" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
@@ -237,13 +267,13 @@
                         style="@style/Widget.WenShu.Button"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="10dp"
+                        android:layout_marginEnd="8dp"
                         android:layout_weight="1"
                         android:text="@string/settings_login_phone" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/logoutButton"
-                        style="@style/Widget.WenShu.Button.Outlined"
+                        style="@style/Widget.WenShu.Button.Outlined.Danger"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/settings_logout" />
@@ -253,9 +283,9 @@
             <cn.cqjszx.wenshu.ui.widget.GlassCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -267,7 +297,7 @@
                     style="@style/Widget.WenShu.TextField"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:hint="@string/settings_secret"
                     app:endIconMode="password_toggle">
 
@@ -282,7 +312,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="10dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -303,7 +333,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -326,9 +356,9 @@
             <cn.cqjszx.wenshu.ui.widget.GlassCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -339,7 +369,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -352,7 +382,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/checkUpdateButton"
-                        style="@style/Widget.WenShu.Button.Outlined"
+                        style="@style/Widget.WenShu.Button.Outlined.Info"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:insetLeft="0dp"
@@ -364,7 +394,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/serverDocsButton"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.WenShu.Button.Action.Muted"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"

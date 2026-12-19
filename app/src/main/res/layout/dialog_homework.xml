@@ -23,7 +23,7 @@
             android:imeOptions="actionNext"
             android:inputType="text"
             android:maxLines="1"
-            android:minHeight="56dp" />
+            android:minHeight="48dp" />
     </com.google.android.material.textfield.TextInputLayout>
 
     <ScrollView
@@ -64,7 +64,7 @@
             android:focusableInTouchMode="false"
             android:inputType="none"
             android:maxLines="1"
-            android:minHeight="56dp" />
+            android:minHeight="48dp" />
     </com.google.android.material.textfield.TextInputLayout>
 
     <ScrollView

@@ -32,8 +32,8 @@ android {
         applicationId = "cn.cqjszx.wenshu"
         minSdk = 29
         targetSdk = 37
-        versionCode = 21
-        versionName = "2.9"
+        versionCode = 30
+        versionName = "3.8"
 
         resourceConfigurations += setOf("zh", "en")
 
@@ -117,6 +117,7 @@ dependencies {
     implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
     // 仅测试作用域：用 POI 交叉校验自研 xlsx 解析器的结果，不进入 APK。
     testImplementation(libs.poi.ooxml)
 }

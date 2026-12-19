@@ -3,6 +3,7 @@ package cn.cqjszx.wenshu.ui;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.view.LayoutInflater;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -83,6 +84,8 @@ public class SettingsActivity extends BaseActivity {
             }
         });
 
+        binding.scannerSettingsButton.setOnClickListener(v ->
+                startActivity(new Intent(this, ScannerSettingsActivity.class)));
         binding.loginButton.setOnClickListener(v -> {
             saveFields();
             startActivity(new Intent(this, PhoneAuthActivity.class));
@@ -105,7 +108,23 @@ public class SettingsActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         refreshStatus();
+        refreshScannerCard();
         updates.onResume();
+    }
+
+    private void refreshScannerCard() {
+        if (binding == null || prefs == null) {
+            return;
+        }
+        if (!prefs.hasPairedScanner()) {
+            binding.scannerSummary.setText(R.string.settings_scanner_summary_unpaired);
+            return;
+        }
+        String name = prefs.getScannerName();
+        if (name == null || name.trim().isEmpty()) {
+            name = prefs.getScannerAddress();
+        }
+        binding.scannerSummary.setText(getString(R.string.settings_scanner_summary_paired, name));
     }
 
     @Override
@@ -168,7 +187,8 @@ public class SettingsActivity extends BaseActivity {
         SheetLayout.Preset current = qrLayoutPreset();
         binding.qrLayoutChips.removeAllViews();
         for (SheetLayout.Preset preset : SheetLayout.Preset.values()) {
-            Chip chip = new Chip(this);
+            Chip chip = (Chip) LayoutInflater.from(this)
+                    .inflate(R.layout.chip_filter, binding.qrLayoutChips, false);
             chip.setText(preset.label);
             chip.setCheckable(true);
             chip.setId(android.view.View.generateViewId());
@@ -217,7 +237,7 @@ public class SettingsActivity extends BaseActivity {
         WenShuApp.get().syncEngine().pendingCount(new Callback<Integer>() {
             @Override
             public void onSuccess(Integer value) {
-                binding.syncStatus.setText(status + " · " + getString(
+                binding.syncStatus.setText(status + "，" + getString(
                         R.string.settings_pending, value == null ? 0 : value));
             }
 

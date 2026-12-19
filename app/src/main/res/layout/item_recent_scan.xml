@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:layout_marginEnd="8dp"
     android:orientation="vertical"
-    android:paddingHorizontal="14dp"
+    android:paddingHorizontal="10dp"
     android:paddingVertical="9dp"
         app:glassRadius="16dp">
 

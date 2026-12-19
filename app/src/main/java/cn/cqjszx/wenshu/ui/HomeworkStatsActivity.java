@@ -476,7 +476,7 @@ public class HomeworkStatsActivity extends BaseActivity {
 
     private void editDayNote(HomeworkSummary day) {
         String hint = getString(R.string.homework_note_hint);
-        Dialogs.promptText(this, DayKey.label(day.createdAt) + " · " + hint, hint,
+        Dialogs.promptText(this, DayKey.label(day.createdAt) + "，" + hint, hint,
                 day.note, false, text -> repository.updateHomeworkNote(classId, day.id, text,
                         new Callback<Void>() {
                             @Override
@@ -514,7 +514,7 @@ public class HomeworkStatsActivity extends BaseActivity {
         intent.putExtra(ScanActivity.EXTRA_CLASS_ID, classId);
         intent.putExtra(ScanActivity.EXTRA_CLASS_NAME, className);
         intent.putExtra(ScanActivity.EXTRA_HOMEWORK_TITLE,
-                itemTitle + " · " + DayKey.label(day.createdAt));
+                itemTitle + "，" + DayKey.label(day.createdAt));
         startActivity(intent);
     }
 
@@ -524,7 +524,7 @@ public class HomeworkStatsActivity extends BaseActivity {
         intent.putExtra(ReportActivity.EXTRA_CLASS_ID, classId);
         intent.putExtra(ReportActivity.EXTRA_CLASS_NAME, className);
         intent.putExtra(ReportActivity.EXTRA_HOMEWORK_TITLE,
-                itemTitle + " · " + DayKey.label(day.createdAt));
+                itemTitle + "，" + DayKey.label(day.createdAt));
         intent.putExtra(ReportActivity.EXTRA_SUBJECT, day.subject);
         startActivity(intent);
     }

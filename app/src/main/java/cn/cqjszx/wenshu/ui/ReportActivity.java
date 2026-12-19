@@ -58,7 +58,7 @@ public class ReportActivity extends BaseActivity implements ReportAdapter.Listen
         subject = getIntent().getStringExtra(EXTRA_SUBJECT);
         repository = WenShuApp.get().repository();
 
-        binding.toolbar.setTitle(getString(R.string.report_title) + " · "
+        binding.toolbar.setTitle(getString(R.string.report_title) + "，"
                 + (homeworkTitle == null ? "" : homeworkTitle));
         binding.toolbar.setNavigationOnClickListener(v -> finish());
 

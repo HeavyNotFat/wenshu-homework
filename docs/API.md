@@ -333,11 +333,11 @@ GET /api/v1/app/latest
 
 ```json
 {
-  "versionCode": 21,
-  "versionName": "2.9",
-  "url": "https://wenshu.cqjszx.cn/download/wenshu-2.9.apk",
-  "notes": "清理无用代码、示例测试和未使用资源，功能不变。",
-  "size": 0
+  "versionCode": 30,
+  "versionName": "3.8",
+  "url": "https://wenshu.cqjszx.cn/download/wenshu-3.8.apk",
+  "notes": "所有页面改为紧凑布局；卡片恢复液态玻璃质感并增加高光与色彩折射；按钮按扫码、新建、统计导出、删除等语义重设配色和字体；自定义下拉框按内容自适应宽度并收紧行高；需扫码机固件 3.5。",
+  "size": 79034482
 }
 ```
 

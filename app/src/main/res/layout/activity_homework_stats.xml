@@ -19,7 +19,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="12dp">
 
         <cn.cqjszx.wenshu.ui.widget.GlassCardView
             android:id="@+id/summaryCard"
@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -45,7 +45,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/toggleButton"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.WenShu.Button.Action.Muted"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="36dp"
@@ -68,16 +68,16 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/addDayButton"
-                style="@style/Widget.WenShu.Button.Outlined"
+                style="@style/Widget.WenShu.Button.Outlined.Positive"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="10dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:insetLeft="0dp"
                 android:insetRight="0dp"
@@ -87,7 +87,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/exportButton"
-                style="@style/Widget.WenShu.Button"
+                style="@style/Widget.WenShu.Button.Info"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -101,7 +101,7 @@
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:layout_weight="1">
 
             <ScrollView
@@ -110,7 +110,7 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:fillViewport="true"
-                android:paddingBottom="24dp"
+                android:paddingBottom="16dp"
                 android:scrollbars="none">
 
                 <LinearLayout
@@ -139,7 +139,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingBottom="24dp"
+                android:paddingBottom="16dp"
                 android:scrollbars="none"
                 android:visibility="gone">
 
@@ -176,7 +176,7 @@
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="32dp"
+                android:padding="20dp"
                 android:visibility="gone">
 
                 <ImageView
@@ -190,7 +190,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/homework_stats_empty"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
             </LinearLayout>

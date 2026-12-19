@@ -19,10 +19,10 @@
         android:id="@+id/cloudQuotaCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
+        android:layout_marginHorizontal="12dp"
         android:layout_marginTop="4dp"
         android:orientation="vertical"
-        android:padding="18dp">
+        android:padding="12dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -50,7 +50,7 @@
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="8dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:max="100"
             android:progressTint="@color/primary"
             android:progressBackgroundTint="@color/primary_container" />
@@ -69,9 +69,9 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingHorizontal="12dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="16dp" />
+        android:paddingHorizontal="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp" />
 
     <LinearLayout
         android:id="@+id/cloudEmpty"
@@ -80,7 +80,7 @@
         android:layout_weight="1"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="32dp"
+        android:padding="20dp"
         android:visibility="gone">
 
         <ImageView
@@ -95,7 +95,7 @@
             android:id="@+id/cloudEmptyTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:text="@string/cloud_empty"
             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
             android:textStyle="bold" />
@@ -111,10 +111,10 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/cloudEmptyAction"
-            style="@style/Widget.WenShu.Button.Outlined"
+            style="@style/Widget.WenShu.Button.Outlined.Primary"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
             android:minWidth="132dp"
             android:visibility="gone" />
     </LinearLayout>

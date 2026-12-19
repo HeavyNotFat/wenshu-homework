@@ -194,7 +194,7 @@ public class ImportActivity extends BaseActivity {
                 | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         layout.addView(input);
         FrameLayout container = new FrameLayout(this);
-        int padding = Math.round(20 * getResources().getDisplayMetrics().density);
+        int padding = Math.round(12 * getResources().getDisplayMetrics().density);
         container.setPadding(padding, padding / 2, padding, 0);
         container.addView(layout, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

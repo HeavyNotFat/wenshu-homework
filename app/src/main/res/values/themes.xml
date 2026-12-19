@@ -32,6 +32,9 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="materialCardViewStyle">@style/Widget.WenShu.Card</item>
         <item name="materialButtonStyle">@style/Widget.WenShu.Button</item>
+        <item name="textInputStyle">@style/Widget.WenShu.TextField</item>
+        <item name="chipStyle">@style/Widget.WenShu.Chip.Filter</item>
+        <item name="actionBarSize">52dp</item>
         <item name="appBarLayoutStyle">@style/Widget.WenShu.AppBar</item>
         <item name="toolbarStyle">@style/Widget.WenShu.Toolbar</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.WenShu.Dialog</item>
@@ -59,6 +62,10 @@
 
     <style name="ThemeOverlay.WenShu.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="alertDialogStyle">@style/MaterialAlertDialog.Material3</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.WenShu.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.WenShu.DialogButton.Muted</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.WenShu.DialogButton.Muted</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.WenShu.Title.Text</item>
         <item name="android:windowAnimationStyle">@style/Animation.WenShu.Dialog</item>
     </style>
 
@@ -85,52 +92,122 @@
     </style>
 
     <style name="Widget.WenShu.Card" parent="Widget.Material3.CardView.Elevated">
-        <item name="cardCornerRadius">26dp</item>
+        <item name="cardCornerRadius">18dp</item>
         <item name="cardElevation">2dp</item>
         <item name="strokeWidth">1dp</item>
-        <item name="strokeColor">@color/glass_stroke</item>
-        <item name="cardBackgroundColor">@color/glass_fill</item>
+        <item name="strokeColor">@color/liquid_stroke</item>
+        <item name="cardBackgroundColor">@color/liquid_fill_top</item>
     </style>
 
     <style name="Widget.WenShu.Button" parent="Widget.Material3.Button">
-        <item name="cornerRadius">18dp</item>
-        <item name="android:minHeight">50dp</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingHorizontal">12dp</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">@color/on_primary</item>
-        <item name="backgroundTint">@color/primary</item>
-        <item name="iconTint">@color/on_primary</item>
-        <item name="iconPadding">8dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textColor">@color/button_on_fill</item>
+        <item name="backgroundTint">@color/button_primary_fill</item>
+        <item name="strokeColor">@color/button_primary_stroke</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="iconTint">@color/button_on_fill</item>
+        <item name="iconSize">16dp</item>
+        <item name="iconPadding">6dp</item>
         <item name="iconGravity">textStart</item>
     </style>
 
+    <style name="Widget.WenShu.Button.Positive" parent="Widget.WenShu.Button">
+        <item name="backgroundTint">@color/button_positive_fill</item>
+        <item name="strokeColor">@color/button_positive_stroke</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Info" parent="Widget.WenShu.Button">
+        <item name="backgroundTint">@color/button_info_fill</item>
+        <item name="strokeColor">@color/button_info_stroke</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Danger" parent="Widget.WenShu.Button">
+        <item name="backgroundTint">@color/button_danger_fill</item>
+        <item name="strokeColor">@color/button_danger_stroke</item>
+    </style>
+
     <style name="Widget.WenShu.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="cornerRadius">18dp</item>
-        <item name="android:minHeight">50dp</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:minHeight">38dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingHorizontal">10dp</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">@color/on_surface</item>
-        <item name="backgroundTint">@color/glass_fill_soft</item>
-        <item name="strokeColor">@color/control_outline</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textColor">@color/button_outline_text</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="strokeColor">@color/button_outline</item>
         <item name="strokeWidth">1dp</item>
-        <item name="iconTint">@color/on_surface</item>
-        <item name="iconPadding">8dp</item>
+        <item name="iconTint">@color/button_outline_text</item>
+        <item name="iconSize">16dp</item>
+        <item name="iconPadding">6dp</item>
         <item name="iconGravity">textStart</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Outlined.Primary" parent="Widget.WenShu.Button.Outlined">
+        <item name="android:textColor">@color/primary</item>
+        <item name="strokeColor">@color/button_primary_stroke</item>
+        <item name="iconTint">@color/primary</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Outlined.Positive" parent="Widget.WenShu.Button.Outlined">
+        <item name="android:textColor">@color/secondary</item>
+        <item name="strokeColor">@color/button_positive_stroke</item>
+        <item name="iconTint">@color/secondary</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Outlined.Info" parent="Widget.WenShu.Button.Outlined">
+        <item name="android:textColor">@color/tertiary</item>
+        <item name="strokeColor">@color/button_info_stroke</item>
+        <item name="iconTint">@color/tertiary</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Outlined.Danger" parent="Widget.WenShu.Button.Outlined">
+        <item name="android:textColor">@color/error</item>
+        <item name="strokeColor">@color/button_danger_stroke</item>
+        <item name="iconTint">@color/error</item>
     </style>
 
     <style name="Widget.WenShu.Button.Action" parent="Widget.Material3.Button.TextButton">
         <item name="android:minWidth">0dp</item>
-        <item name="android:minHeight">48dp</item>
+        <item name="android:minHeight">34dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="android:paddingHorizontal">6dp</item>
+        <item name="android:paddingHorizontal">8dp</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.01</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
         <item name="android:textColor">@color/primary</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="strokeColor">@android:color/transparent</item>
+        <item name="strokeWidth">0dp</item>
         <item name="iconTint">@color/primary</item>
-        <item name="iconSize">18dp</item>
+        <item name="iconSize">16dp</item>
         <item name="iconPadding">4dp</item>
-        <item name="cornerRadius">12dp</item>
+        <item name="cornerRadius">10dp</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Positive" parent="Widget.WenShu.Button.Action">
+        <item name="android:textColor">@color/secondary</item>
+        <item name="iconTint">@color/secondary</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Info" parent="Widget.WenShu.Button.Action">
+        <item name="android:textColor">@color/tertiary</item>
+        <item name="iconTint">@color/tertiary</item>
     </style>
 
     <style name="Widget.WenShu.Button.Action.Danger" parent="Widget.WenShu.Button.Action">
@@ -138,25 +215,129 @@
         <item name="iconTint">@color/error</item>
     </style>
 
-    <style name="Widget.WenShu.Button.Action.Compact" parent="Widget.WenShu.Button.Action">
-        <item name="android:minHeight">34dp</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:paddingHorizontal">4dp</item>
+    <style name="Widget.WenShu.Button.Action.Muted" parent="Widget.WenShu.Button.Action">
+        <item name="android:textColor">@color/on_surface_variant</item>
+        <item name="iconTint">@color/on_surface_variant</item>
     </style>
 
-    <style name="Widget.WenShu.Button.Action.Compact.Danger" parent="Widget.WenShu.Button.Action.Compact">
+    <style name="Widget.WenShu.Button.Tab" parent="Widget.WenShu.Button.Outlined">
+        <item name="backgroundTint">@color/tab_background</item>
+        <item name="android:textColor">@color/tab_text</item>
+        <item name="strokeColor">@color/tab_stroke</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Compact" parent="Widget.WenShu.Button">
+        <item name="cornerRadius">10dp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:paddingHorizontal">10dp</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Outlined.Compact" parent="Widget.WenShu.Button.Outlined">
+        <item name="cornerRadius">10dp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:paddingHorizontal">8dp</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Outlined.Compact.Primary"
+        parent="Widget.WenShu.Button.Outlined.Compact">
+        <item name="android:textColor">@color/primary</item>
+        <item name="strokeColor">@color/button_primary_stroke</item>
+        <item name="iconTint">@color/primary</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Outlined.Compact.Info"
+        parent="Widget.WenShu.Button.Outlined.Compact">
+        <item name="android:textColor">@color/tertiary</item>
+        <item name="strokeColor">@color/button_info_stroke</item>
+        <item name="iconTint">@color/tertiary</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Compact" parent="Widget.WenShu.Button.Action">
+        <item name="android:minHeight">32dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:paddingHorizontal">2dp</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Compact.Positive"
+        parent="Widget.WenShu.Button.Action.Compact">
+        <item name="android:textColor">@color/secondary</item>
+        <item name="iconTint">@color/secondary</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Compact.Info"
+        parent="Widget.WenShu.Button.Action.Compact">
+        <item name="android:textColor">@color/tertiary</item>
+        <item name="iconTint">@color/tertiary</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Compact.Muted"
+        parent="Widget.WenShu.Button.Action.Compact">
+        <item name="android:textColor">@color/on_surface_variant</item>
+        <item name="iconTint">@color/on_surface_variant</item>
+    </style>
+
+    <style name="Widget.WenShu.Button.Action.Compact.Danger"
+        parent="Widget.WenShu.Button.Action.Compact">
         <item name="android:textColor">@color/error</item>
         <item name="iconTint">@color/error</item>
+    </style>
+
+    <style name="Widget.WenShu.DialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:minHeight">36dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingHorizontal">8dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/primary</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
+
+    <style name="Widget.WenShu.DialogButton.Muted" parent="Widget.WenShu.DialogButton">
+        <item name="android:textColor">@color/on_surface_variant</item>
+    </style>
+
+    <style name="TextAppearance.WenShu.DialogTitle" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="MaterialAlertDialog.WenShu.Title.Text" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textAppearance">@style/TextAppearance.WenShu.DialogTitle</item>
+    </style>
+
+    <style name="Widget.WenShu.Chip.Filter" parent="Widget.Material3.Chip.Filter">
+        <item name="chipMinHeight">36dp</item>
+        <item name="ensureMinTouchTargetSize">false</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="chipBackgroundColor">@color/chip_background</item>
+        <item name="chipSurfaceColor">@color/chip_background</item>
+        <item name="android:elevation">0dp</item>
+        <item name="chipStrokeColor">@color/chip_stroke</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipCornerRadius">10dp</item>
+        <item name="chipStartPadding">8dp</item>
+        <item name="chipEndPadding">8dp</item>
+        <item name="textStartPadding">2dp</item>
+        <item name="textEndPadding">2dp</item>
+        <item name="chipIconSize">14dp</item>
+        <item name="checkedIconTint">@color/button_on_fill</item>
     </style>
 
     <style name="Widget.WenShu.TextField" parent="Widget.Material3.TextInputLayout.OutlinedBox">
         <item name="boxBackgroundColor">@color/glass_fill_soft</item>
         <item name="boxStrokeColor">@color/glass_stroke</item>
         <item name="boxStrokeWidth">1dp</item>
-        <item name="boxCornerRadiusTopStart">18dp</item>
-        <item name="boxCornerRadiusTopEnd">18dp</item>
-        <item name="boxCornerRadiusBottomStart">18dp</item>
-        <item name="boxCornerRadiusBottomEnd">18dp</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
         <item name="hintTextColor">@color/on_surface_variant</item>
     </style>
 
@@ -172,15 +353,18 @@
     </style>
 
     <style name="TextAppearance.WenShu.ToolbarTitle" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textSize">20sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:breakStrategy">balanced</item>
     </style>
 
     <style name="TextAppearance.WenShu.Section" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">15sp</item>
         <item name="android:textStyle">bold</item>
     </style>
 
     <style name="TextAppearance.WenShu.Caption" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">11sp</item>
         <item name="android:textColor">@color/on_surface_variant</item>
     </style>
 
@@ -193,6 +377,7 @@
     </style>
 
     <style name="TextAppearance.WenShu.Metric" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textSize">26sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/on_surface</item>
     </style>

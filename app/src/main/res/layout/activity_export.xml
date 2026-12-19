@@ -26,17 +26,17 @@
             android:layout_height="wrap_content"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
-            android:paddingTop="16dp"
-            android:paddingBottom="24dp">
+            android:paddingHorizontal="14dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="16dp">
 
             <cn.cqjszx.wenshu.ui.widget.GlassCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:paddingHorizontal="20dp"
-                android:paddingVertical="24dp">
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="16dp">
 
                 <ImageView
                     android:id="@+id/exportIcon"
@@ -50,7 +50,7 @@
                     android:id="@+id/exportFileName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="10dp"
                     android:ellipsize="middle"
                     android:gravity="center"
                     android:maxLines="2"
@@ -79,16 +79,16 @@
                 style="@style/Widget.WenShu.Button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="12dp"
                 android:text="@string/export_share"
                 app:icon="@drawable/ic_share" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/syncButton"
-                style="@style/Widget.WenShu.Button.Outlined"
+                style="@style/Widget.WenShu.Button.Outlined.Positive"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/export_sync"
                 app:icon="@drawable/ic_sync" />
 
@@ -96,13 +96,13 @@
                 android:id="@+id/syncStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:textAppearance="@style/TextAppearance.WenShu.Caption" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/finishButton"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.WenShu.Button.Action.Muted"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"

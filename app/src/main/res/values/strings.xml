@@ -18,14 +18,14 @@
     <string name="main_import_excel">导入名单</string>
     <string name="main_settings">设置</string>
     <string name="main_sync">云端同步</string>
-    <string name="main_class_summary">%1$d 人 · %2$d 次作业</string>
+    <string name="main_class_summary">%1$d 人，%2$d 次作业</string>
     <string name="metric_classes">班级</string>
     <string name="metric_students">学生</string>
     <string name="metric_pending">待同步</string>
 
     <string name="class_detail_title">班级</string>
     <string name="class_detail_no_homework">还没有作业项</string>
-    <string name="class_detail_stats">%1$d 人 · %2$d 个作业项</string>
+    <string name="class_detail_stats">%1$d 人，%2$d 个作业项</string>
     <string name="class_detail_qr_sheet">二维码打印</string>
     <string name="class_detail_manage_students">学生名单</string>
 
@@ -61,6 +61,16 @@
     <string name="nav_import">导入</string>
     <string name="nav_cloud">云空间</string>
     <string name="scan_hint">可同时识别多个二维码</string>
+    <string name="scan_machine_hint">请使用机器扫码，结果会自动回传</string>
+    <string name="scan_machine_view">机器画面</string>
+    <string name="scan_machine_view_close">关闭画面</string>
+    <string name="scan_machine_view_waiting">正在打开机器画面…</string>
+    <string name="scan_machine_view_hint">蓝牙画面 %1$d×%2$d，低帧率，查看时暂停机器扫码</string>
+    <string name="scan_machine_view_waiting_frame">正在接收画面…</string>
+    <string name="scan_machine_view_stopped">机器画面已关闭</string>
+    <string name="scan_machine_view_uxga">UXGA 仅支持 WiFi 取景</string>
+    <string name="scan_machine_view_failed">无法打开机器画面</string>
+    <string name="scan_scanner_pair_first">请先在设置中配对扫码机</string>
     <string name="scan_cross_class_named">扫到其他班级的二维码：%1$s（%2$s），未计入当前班级</string>
     <string name="scan_cross_class_unknown">扫到其他班级的二维码（%1$s），未计入当前班级</string>
     <string name="scan_count">%1$d / %2$d</string>
@@ -78,7 +88,60 @@
     <string name="scan_camera_permission">需要相机权限才能扫码</string>
     <string name="scan_camera_error">相机启动失败：%s</string>
     <string name="scan_all_done">全员已交，收工！</string>
-    <string name="scan_summary">已交 %1$d · 未交 %2$d</string>
+    <string name="scan_summary">已交 %1$d，未交 %2$d</string>
+    <string name="scan_scanner_connect">连接扫码机</string>
+    <string name="scan_scanner_searching">正在搜索…</string>
+    <string name="scan_scanner_connecting">正在连接…</string>
+    <string name="scan_scanner_connected">扫码机已连接</string>
+    <string name="scan_scanner_disconnect">断开连接</string>
+    <string name="scan_scanner_pick_title">选择扫码机</string>
+    <string name="scan_scanner_not_found">没有找到扫码机</string>
+    <string name="scan_scanner_permission">需要蓝牙权限</string>
+    <string name="scan_scanner_bluetooth_off">请先打开蓝牙</string>
+    <string name="scan_scanner_unsupported">这台设备不支持低功耗蓝牙</string>
+    <string name="scan_scanner_location">请先打开定位服务</string>
+    <string name="scan_scanner_not_ready">扫码机摄像头未就绪</string>
+    <string name="scan_scanner_connect_failed">连接扫码机失败</string>
+    <string name="scan_scanner_disconnected">扫码机已断开</string>
+    <string name="scan_scanner_reconnecting">扫码机重连中…</string>
+    <string name="scan_scanner_connected_toast">扫码机已连接</string>
+    <string name="scan_scanner_connected_info">扫码机：%1$s\n设备编号：%2$s\n启动批次：%3$s\n已处理到序号：%4$d</string>
+    <string name="scan_scanner_connected_info_unknown">扫码机：%1$s\n设备编号：%2$s</string>
+    <string name="scan_scanner_option">%1$s\n%2$s，信号 %3$d</string>
+    <string name="scan_scanner_error">扫码机操作失败：%s</string>
+    <string name="settings_scanner">扫码机</string>
+    <string name="settings_scanner_manage">扫码机与取景</string>
+    <string name="settings_scanner_summary_unpaired">尚未配对，点此连接扫码机</string>
+    <string name="settings_scanner_summary_paired">已配对：%1$s</string>
+    <string name="scanner_settings_title">扫码机</string>
+    <string name="scanner_settings_status">连接状态</string>
+    <string name="scanner_settings_unpaired">尚未配对扫码机</string>
+    <string name="scanner_settings_paired">已配对：%1$s</string>
+    <string name="scanner_settings_connecting">正在连接 %1$s…</string>
+    <string name="scanner_settings_connected">已连接：%1$s</string>
+    <string name="scanner_settings_scanning">正在搜索扫码机…</string>
+    <string name="scanner_settings_scan">配对扫码机</string>
+    <string name="scanner_settings_reconnect">连接已配对扫码机</string>
+    <string name="scanner_settings_disconnect">断开连接</string>
+    <string name="scanner_settings_preview_title">视频取景</string>
+    <string name="scanner_settings_preview">查看取景</string>
+    <string name="scanner_settings_quality">分辨率</string>
+    <string name="scanner_settings_scan_resolution">扫码分辨率</string>
+    <string name="scanner_settings_view_resolution">取景分辨率</string>
+    <string name="scanner_settings_scan_mode_switching">正在切换分辨率，请稍候…</string>
+    <string name="scanner_settings_resolution_unavailable">请升级扫码机固件</string>
+    <string name="scanner_settings_resolution_choose">连接扫码机后选择</string>
+    <string name="scanner_settings_reconnecting">正在自动重连…</string>
+    <string name="scanner_settings_preview_status">正在切换扫码机到取景模式…</string>
+    <string name="scanner_settings_preview_failed">无法进入取景模式</string>
+    <string name="scanner_settings_device_detail">%1$s</string>
+    <string name="scanner_preview_connecting">正在连接扫码机热点并加载画面…</string>
+    <string name="scanner_preview_failed">连接扫码机热点失败：%1$s</string>
+    <string name="scanner_preview_lost">取景连接已断开</string>
+    <string name="scanner_preview_permission">需要附近设备或定位权限才能连接扫码机热点</string>
+    <string name="scanner_preview_location">请先打开系统定位服务，再连接扫码机热点</string>
+    <string name="scanner_preview_retrying">扫码机热点暂不可用，正在重试…</string>
+    <string name="scanner_preview_unavailable">扫码机热点不可用</string>
 
     <string name="report_title">未交名单</string>
     <string name="report_all_done">太棒了，全班都交了</string>
@@ -89,8 +152,8 @@
     <string name="report_tab_unsubmitted">未交</string>
     <string name="report_tab_submitted">已交</string>
     <string name="report_tab_leave">请假</string>
-    <string name="report_summary_short">已交 %1$d · 未交 %2$d</string>
-    <string name="report_summary_full">已交 %1$d · 未交 %2$d · 请假 %3$d</string>
+    <string name="report_summary_short">已交 %1$d，未交 %2$d</string>
+    <string name="report_summary_full">已交 %1$d，未交 %2$d，请假 %3$d</string>
     <string name="report_empty_submitted">还没有已交记录</string>
     <string name="report_empty_leave">还没有请假记录</string>
     <string name="report_status_action">设置 %s 的状态</string>
@@ -116,7 +179,7 @@
     <string name="qr_export_png">导出图片</string>
     <string name="qr_page_of">第 %1$d / %2$d 页</string>
     <string name="qr_generating">正在生成…</string>
-    <string name="qr_generated">%1$d 页 · %2$d/页</string>
+    <string name="qr_generated">%1$d 页，%2$d/页</string>
     <string name="qr_export_done">已保存到：%s</string>
     <string name="qr_export_failed">导出失败：%s</string>
     <string name="qr_no_students">该班级暂无学生</string>
@@ -214,7 +277,7 @@
     <string name="cloud_title">云存储空间</string>
     <string name="cloud_usage_title">存储用量</string>
     <string name="cloud_usage">%1$s / %2$s</string>
-    <string name="cloud_count">共 %1$d 个文件 · 手机与电脑共用同一空间</string>
+    <string name="cloud_count">共 %1$d 个文件，手机与电脑共用同一空间</string>
     <string name="cloud_refresh">刷新</string>
     <string name="cloud_upload">上传本地文件</string>
     <string name="cloud_download">下载</string>
@@ -240,7 +303,8 @@
     <string name="cloud_login_hint">登录同一个手机号即可和电脑端共用云存储空间</string>
     <string name="cloud_auto_upload">导出后自动上传云存储</string>
 
-    <string name="homework_scan_short">扫码</string>
+    <string name="homework_scan_short">手机扫码</string>
+    <string name="homework_machine_scan_short">机器扫码</string>
     <string name="homework_stats_short">统计</string>
     <string name="homework_new_item">新建作业项</string>
 
@@ -254,7 +318,7 @@
 
     <string name="homework_stats_title">作业统计</string>
     <string name="homework_stats_empty">还没有布置，先额外批改一次吧</string>
-    <string name="homework_stats_summary">%1$d 名学生 · %2$d 次布置 · 最近已交 %3$d/%4$d</string>
+    <string name="homework_stats_summary">%1$d 名学生，%2$d 次布置，最近已交 %3$d/%4$d</string>
     <string name="homework_add_day">额外批改</string>
     <string name="homework_add_day_action">额外批改</string>
     <string name="homework_add_day_done">已新增一列</string>
@@ -271,7 +335,7 @@
     <string name="homework_all_title">全部记录</string>
     <string name="homework_view_all">查看全部</string>
     <string name="homework_view_recent">返回预览</string>
-    <string name="homework_preview_summary">最近 %1$d 次 · 已交 %2$d/%3$d · 补交 %4$d · 请假 %5$d</string>
+    <string name="homework_preview_summary">最近 %1$d 次，已交 %2$d/%3$d，补交 %4$d，请假 %5$d</string>
     <string name="homework_preview_hint">点击卡片打开名单，操作按钮在卡片上</string>
     <string name="homework_preview_session">第 %d 次布置</string>
     <string name="homework_preview_action_note">备注</string>
@@ -299,7 +363,7 @@
     <string name="manual_title">手动录入</string>
     <string name="manual_hint">学号 / 姓名 / 拼音 / 首字母</string>
     <string name="manual_no_match">没有匹配的学生</string>
-    <string name="manual_status">%1$s · 已交 %2$d/%3$d</string>
+    <string name="manual_status">%1$s，已交 %2$d/%3$d</string>
     <string name="manual_recorded">%s 已记录</string>
     <string name="manual_already">%s 本次已记录</string>
     <string name="scan_manual">手输</string>

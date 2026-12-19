@@ -4,6 +4,7 @@ import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.widget.Toast;
 
 import com.google.android.material.chip.Chip;
@@ -67,7 +68,8 @@ public class SubjectExportActivity extends BaseActivity {
                     return;
                 }
                 for (String subject : value) {
-                    Chip chip = new Chip(SubjectExportActivity.this);
+                    Chip chip = (Chip) LayoutInflater.from(SubjectExportActivity.this)
+                            .inflate(R.layout.chip_filter, binding.subjectChips, false);
                     chip.setText(subject);
                     chip.setCheckable(true);
                     chip.setId(android.view.View.generateViewId());
@@ -175,7 +177,7 @@ public class SubjectExportActivity extends BaseActivity {
                     public void onSuccess(String value) {
                         if (value != null && !value.isEmpty()) {
                             binding.exportStatus.setText(getString(
-                                    R.string.subject_export_done, displayName) + " · " + value);
+                                    R.string.subject_export_done, displayName) + "，" + value);
                         }
                     }
 

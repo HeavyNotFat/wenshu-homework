@@ -2,6 +2,7 @@ package cn.cqjszx.wenshu.ui.adapter;
 
 import android.content.Context;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -11,12 +12,14 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import cn.cqjszx.wenshu.R;
 import cn.cqjszx.wenshu.data.entity.HomeworkItem;
 import cn.cqjszx.wenshu.data.entity.HomeworkSummary;
 import cn.cqjszx.wenshu.databinding.ItemHomeworkBinding;
+import cn.cqjszx.wenshu.ui.widget.DropdownMenu;
 import cn.cqjszx.wenshu.util.DayKey;
 
 /**
@@ -31,6 +34,8 @@ public final class HomeworkAdapter extends RecyclerView.Adapter<HomeworkAdapter.
         void onOpen(HomeworkItem item);
 
         void onScan(HomeworkItem item);
+
+        void onMachineScan(HomeworkItem item);
 
         void onAddDay(HomeworkItem item);
 
@@ -77,12 +82,12 @@ public final class HomeworkAdapter extends RecyclerView.Adapter<HomeworkAdapter.
         holder.binding.homeworkTitle.setText(item.title);
 
         String subject = item.subject == null || item.subject.trim().isEmpty()
-                ? "" : item.subject.trim() + " · ";
+                ? "" : item.subject.trim() + "，";
         String days = context.getString(R.string.homework_days_count, item.dayCount());
         String latest = DayKey.label(item.latestCreatedAt);
         String sub = subject + days;
         if (!latest.isEmpty()) {
-            sub += " · " + context.getString(R.string.homework_latest_day, latest);
+            sub += "，" + context.getString(R.string.homework_latest_day, latest);
         }
         holder.binding.homeworkSubtitle.setText(sub);
 
@@ -91,23 +96,29 @@ public final class HomeworkAdapter extends RecyclerView.Adapter<HomeworkAdapter.
         int total = Math.max(item.totalStudents, 0);
         int submitted = Math.max(item.latestSubmitted, 0);
         int percent = total == 0 ? 0 : (int) (submitted * 100f / total);
+        holder.binding.homeworkProgress.setVisibility(total == 0 ? View.GONE : View.VISIBLE);
         holder.binding.homeworkProgress.setProgressCompat(percent, false);
         boolean done = total > 0 && submitted >= total;
         String status = context.getString(R.string.homework_status, submitted, total);
         if (item.latestLateCount > 0) {
-            status += " · " + context.getString(R.string.homework_late_count,
+            status += "，" + context.getString(R.string.homework_late_count,
                     item.latestLateCount);
         }
         if (item.latestLeaveCount > 0) {
-            status += " · " + context.getString(R.string.homework_leave_count,
+            status += "，" + context.getString(R.string.homework_leave_count,
                     item.latestLeaveCount);
         }
         holder.binding.homeworkStatus.setText(status);
         holder.binding.homeworkStatus.setTextColor(ContextCompat.getColor(context,
                 done ? R.color.success : R.color.on_surface_variant));
 
+        holder.binding.homeworkScan.setText(R.string.homework_scan_short);
         holder.binding.getRoot().setOnClickListener(v -> listener.onOpen(item));
         holder.binding.homeworkScan.setOnClickListener(v -> listener.onScan(item));
+        holder.binding.homeworkMore.setOnClickListener(v -> DropdownMenu.show(
+                v, null, Collections.singletonList(new DropdownMenu.Item(
+                        context.getString(R.string.homework_machine_scan_short))),
+                index -> listener.onMachineScan(item)));
         holder.binding.homeworkAddDay.setOnClickListener(v -> listener.onAddDay(item));
         holder.binding.homeworkStats.setOnClickListener(v -> listener.onOpen(item));
         holder.binding.homeworkDelete.setOnClickListener(v -> listener.onDelete(item));

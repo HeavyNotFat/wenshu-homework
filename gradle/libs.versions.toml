@@ -12,6 +12,7 @@ camera = "1.7.0"
 mlkitBarcode = "17.3.0"
 mlkitTextChinese = "16.0.1"
 zxing = "3.5.4"
+orgJson = "20240303"
 poi = "5.4.1"
 print = "1.1.0"
 
@@ -38,6 +39,7 @@ mlkit-text-chinese = { group = "com.google.mlkit", name = "text-recognition-chin
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 
 poi-ooxml = { group = "org.apache.poi", name = "poi-ooxml", version.ref = "poi" }
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

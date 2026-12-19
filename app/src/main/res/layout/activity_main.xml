@@ -20,11 +20,11 @@
         <cn.cqjszx.wenshu.ui.widget.GlassCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
+            android:layout_marginHorizontal="12dp"
             android:layout_marginTop="4dp"
             android:orientation="horizontal"
-            android:paddingHorizontal="18dp"
-            android:paddingVertical="16dp">
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="12dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -103,8 +103,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingHorizontal="12dp"
-                android:paddingTop="12dp"
+                android:paddingHorizontal="8dp"
+                android:paddingTop="8dp"
                 android:paddingBottom="160dp" />
 
             <LinearLayout
@@ -113,7 +113,7 @@
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="32dp"
+                android:padding="20dp"
                 android:visibility="gone">
 
                 <ImageView
@@ -127,17 +127,17 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="10dp"
                     android:text="@string/main_empty_title"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                     android:textStyle="bold" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/emptyImportButton"
-                    style="@style/Widget.WenShu.Button.Outlined"
+                    style="@style/Widget.WenShu.Button.Outlined.Positive"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
+                    android:layout_marginTop="12dp"
                     android:text="@string/main_import_excel"
                     app:icon="@drawable/ic_upload_file" />
             </LinearLayout>
@@ -149,29 +149,32 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_marginEnd="20dp"
-        android:layout_marginBottom="104dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="92dp"
         android:text="@string/main_create_class"
-        android:textColor="@color/on_primary"
-        app:backgroundTint="@color/primary"
+        android:textColor="@color/button_on_fill"
+        app:backgroundTint="@color/button_positive_fill"
         app:icon="@drawable/ic_add"
-        app:iconTint="@color/on_primary" />
+        app:iconTint="@color/button_on_fill"
+        android:fontFamily="sans-serif-medium"
+        android:minHeight="44dp"
+        android:textSize="13sp" />
 
     <cn.cqjszx.wenshu.ui.widget.LiquidGlassHeroView
         android:id="@+id/bottomHero"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="14dp"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="8dp"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="8dp">
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="6dp">
 
         <LinearLayout
             android:id="@+id/navClasses"
             android:layout_width="0dp"
-            android:layout_height="56dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
@@ -190,14 +193,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="@string/nav_classes"
+                android:textColor="@color/primary"
                 android:textAppearance="@style/TextAppearance.WenShu.Caption" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/heroImport"
-            android:layout_width="104dp"
-            android:layout_height="56dp"
+            android:layout_width="88dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:focusable="true"
@@ -206,21 +211,21 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/heroImportButton"
-                style="@style/Widget.WenShu.Button"
-                android:layout_width="64dp"
-                android:layout_height="40dp"
+                style="@style/Widget.WenShu.Button.Positive"
+                android:layout_width="60dp"
+                android:layout_height="34dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
                 android:paddingHorizontal="0dp"
                 android:text="@string/nav_import"
-                app:cornerRadius="20dp" />
+                app:cornerRadius="12dp" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/navCloud"
             android:layout_width="0dp"
-            android:layout_height="56dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
@@ -257,6 +262,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="@string/nav_cloud"
                 android:textAppearance="@style/TextAppearance.WenShu.Caption" />
         </LinearLayout>

@@ -49,10 +49,10 @@ public final class CloudFileAdapter extends RecyclerView.Adapter<CloudFileAdapte
     public void onBindViewHolder(@NonNull VH holder, int position) {
         CloudFile item = items.get(position);
         holder.binding.cloudName.setText(item.displayName);
-        String meta = item.sizeText() + " · " + item.categoryLabel() + " · "
+        String meta = item.sizeText() + "，" + item.categoryLabel() + "，"
                 + item.sourceLabel();
         if (item.createdAt > 0) {
-            meta += " · " + ReportFormatter.formatTime(item.createdAt);
+            meta += "，" + ReportFormatter.formatTime(item.createdAt);
         }
         holder.binding.cloudMeta.setText(meta);
         holder.binding.cloudIcon.setImageResource(iconFor(item));

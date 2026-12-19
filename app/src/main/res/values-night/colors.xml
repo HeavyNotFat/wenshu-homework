@@ -44,5 +44,18 @@
     <color name="liquid_shadow">#33000000</color>
     <color name="liquid_sheen">#33FFFFFF</color>
     <color name="liquid_pink">#FF9ECD</color>
+
+    <color name="button_primary_fill">#2F6BEA</color>
+    <color name="button_primary_stroke">#66A9C6FF</color>
+    <color name="button_positive_fill">#0F766E</color>
+    <color name="button_positive_stroke">#667BD8C6</color>
+    <color name="button_info_fill">#B45309</color>
+    <color name="button_info_stroke">#66FFB870</color>
+    <color name="button_danger_fill">#B91C1C</color>
+    <color name="button_danger_stroke">#66FFB4AB</color>
+    <color name="button_on_fill">#FFFFFF</color>
+    <color name="button_outline">#66FFFFFF</color>
+    <color name="button_outline_text">#E2E6EC</color>
+    <color name="dropdown_fill">#F7141A24</color>
 </resources>
 

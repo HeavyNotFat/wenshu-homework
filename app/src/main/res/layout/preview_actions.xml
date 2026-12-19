@@ -7,7 +7,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/previewActionNote"
-        style="@style/Widget.WenShu.Button.Action.Compact"
+        style="@style/Widget.WenShu.Button.Action.Compact.Muted"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
@@ -23,7 +23,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/previewActionReport"
-        style="@style/Widget.WenShu.Button.Action.Compact"
+        style="@style/Widget.WenShu.Button.Action.Compact.Info"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"

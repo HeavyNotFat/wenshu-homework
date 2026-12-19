@@ -128,7 +128,7 @@ public final class StudentFileParser {
         if (result.isEmpty()) {
             throw new IOException("「" + sheetName + "」没有数据行");
         }
-        return new Result(result, source + " · " + note, sheetName);
+        return new Result(result, source + "，" + note, sheetName);
     }
 
     private static int firstDataRow(List<List<String>> rows) {

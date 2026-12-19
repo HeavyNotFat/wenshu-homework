@@ -76,7 +76,7 @@ public class QrSheetActivity extends BaseActivity {
         touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
 
         binding.toolbar.setTitle(className == null ? getString(R.string.qr_title)
-                : className + " · " + getString(R.string.qr_title));
+                : className + "，" + getString(R.string.qr_title));
         binding.toolbar.setNavigationOnClickListener(v -> finish());
         binding.layoutButton.setOnClickListener(v -> showLayoutDialog());
         binding.printButton.setOnClickListener(v -> printSheet());
@@ -102,7 +102,7 @@ public class QrSheetActivity extends BaseActivity {
                 }
                 if (value.name != null && !value.name.isEmpty()) {
                     className = value.name;
-                    binding.toolbar.setTitle(className + " · " + getString(R.string.qr_title));
+                    binding.toolbar.setTitle(className + "，" + getString(R.string.qr_title));
                 }
                 loadStudents(value);
             }
@@ -174,8 +174,8 @@ public class QrSheetActivity extends BaseActivity {
         int capacity = layout.getPageCapacity();
         float qrMm = layout.actualQrMm(entries.isEmpty() ? 37 : entries.get(0).matrix.size());
         binding.sheetInfo.setText(getString(R.string.qr_generated, pageCount, capacity)
-                + " · " + layout.getColumns() + "×" + layout.getRows()
-                + " · 码 " + String.format(java.util.Locale.CHINA, "%.1f", qrMm / 10f) + "cm");
+                + "，" + layout.getColumns() + "×" + layout.getRows()
+                + "，码 " + String.format(java.util.Locale.CHINA, "%.1f", qrMm / 10f) + "cm");
         binding.pageIndicator.setText(getString(R.string.qr_page_of, currentPage + 1,
                 Math.max(1, pageCount)));
         binding.prevPageButton.setEnabled(currentPage > 0);
@@ -360,8 +360,8 @@ public class QrSheetActivity extends BaseActivity {
         List<DropdownMenu.Item> options = new ArrayList<>();
         for (SheetLayout.Preset preset : presets) {
             SheetLayout probe = SheetLayout.forPreset(preset, SheetLayout.DEFAULT_DPI);
-            options.add(new DropdownMenu.Item(preset.label + " · " + probe.getColumns()
-                    + "×" + probe.getRows() + " · " + probe.getPageCapacity() + "/页",
+            options.add(new DropdownMenu.Item(preset.label + "，" + probe.getColumns()
+                    + "×" + probe.getRows() + "，" + probe.getPageCapacity() + "/页",
                     0, preset.name().equals(current)));
         }
         DropdownMenu.show(binding.layoutButton, getString(R.string.qr_layout), options, index -> {
