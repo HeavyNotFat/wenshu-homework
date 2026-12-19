@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.ssh/
+.env
+.env.*
+*.local.json
+*.log
+*.pem
+*.key
+*.pfx
+*.p12
+.venv/
+venv/
+build/
+dist/
+_scratch/

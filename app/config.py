@@ -1,0 +1,288 @@
+from __future__ import annotations
+
+import json
+import os
+import socket
+import threading
+import uuid
+from pathlib import Path
+from typing import Any
+
+from app.const import DEFAULT_BASE_URL, DEFAULT_ISSUER, DEFAULT_QR_SECRET
+
+# Windows「下载」已知文件夹 GUID，用户改过下载位置后值会跟着变
+DOWNLOADS_GUID = "{374DE290-123F-4565-9164-39C4925E467B}"
+_SHELL_FOLDERS = (
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders",
+)
+
+
+def _downloads_dir() -> Path:
+    """优先读注册表：用户把「下载」移到 D 盘或 OneDrive 时，只有这里记录真实位置。"""
+    if os.name == "nt":
+        try:
+            import winreg
+        except ImportError:
+            winreg = None
+        if winreg is not None:
+            for sub_key in _SHELL_FOLDERS:
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, sub_key) as key:
+                        value, _kind = winreg.QueryValueEx(key, DOWNLOADS_GUID)
+                except OSError:
+                    continue
+                text = os.path.expandvars(str(value or "").strip().strip('"'))
+                if not text:
+                    continue
+                candidate = Path(text)
+                if candidate.is_dir():
+                    return candidate
+    fallback = Path.home() / "Downloads"
+    return fallback if fallback.is_dir() else Path.home()
+
+
+def default_data_dir() -> Path:
+    override = os.environ.get("WENSHU_LITE_DATA_DIR")
+    if override:
+        return Path(override).expanduser()
+    base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
+    if base:
+        return Path(base) / "WenShuLite"
+    return Path.home() / ".wenshu-lite"
+
+
+def default_export_dir() -> Path:
+    return _downloads_dir() / "作业统计Lite"
+
+
+def default_device_name() -> str:
+    host = socket.gethostname().strip()
+    return f"Windows {host}"[:63] if host else "Windows 设备"
+
+
+def normalize_base_url(url: str | None) -> str:
+    value = (url or "").strip()
+    if not value:
+        return DEFAULT_BASE_URL
+    if not value.startswith(("http://", "https://")):
+        value = "https://" + value
+    return value.rstrip("/")
+
+
+class Settings:
+    """本地设置，落盘为 JSON；读写都加锁，避免同步线程与界面同时改。"""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self._lock = threading.RLock()
+        self._data: dict[str, Any] = {}
+        self.load()
+
+    def load(self) -> None:
+        with self._lock:
+            raw: dict[str, Any] = {}
+            if self.path.is_file():
+                try:
+                    raw = json.loads(self.path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    raw = {}
+            self._data = raw if isinstance(raw, dict) else {}
+
+    def save(self) -> None:
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self._data, ensure_ascii=False, indent=2),
+                           encoding="utf-8")
+            os.replace(tmp, self.path)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        with self._lock:
+            return self._data.get(key, default)
+
+    def set(self, key: str, value: Any) -> None:
+        with self._lock:
+            self._data[key] = value
+        self.save()
+
+    @property
+    def base_url(self) -> str:
+        return normalize_base_url(self.get("base_url", DEFAULT_BASE_URL))
+
+    @base_url.setter
+    def base_url(self, value: str) -> None:
+        self.set("base_url", normalize_base_url(value))
+
+    @property
+    def secret(self) -> str:
+        return (self.get("secret") or "").strip()
+
+    @secret.setter
+    def secret(self, value: str) -> None:
+        self.set("secret", (value or "").strip())
+
+    def effective_secret(self) -> str:
+        """空口令回退到内置默认值，与 Android 端 QrCrypto 行为一致。"""
+        return self.secret or DEFAULT_QR_SECRET
+
+    @property
+    def issuer(self) -> str:
+        value = (self.get("issuer") or "").strip()
+        return value or DEFAULT_ISSUER
+
+    @issuer.setter
+    def issuer(self, value: str) -> None:
+        self.set("issuer", (value or "").strip() or DEFAULT_ISSUER)
+
+    @property
+    def device_name(self) -> str:
+        value = (self.get("device_name") or "").strip()
+        if not value:
+            value = default_device_name()
+            self.set("device_name", value)
+        return value
+
+    @device_name.setter
+    def device_name(self, value: str) -> None:
+        self.set("device_name", (value or "").strip() or default_device_name())
+
+    @property
+    def device_id(self) -> str:
+        value = (self.get("device_id") or "").strip()
+        if not value:
+            value = str(uuid.uuid4())
+            self.set("device_id", value)
+        return value
+
+    @property
+    def token(self) -> str:
+        return self.get("token") or ""
+
+    @token.setter
+    def token(self, value: str) -> None:
+        self.set("token", value or "")
+
+    @property
+    def phone(self) -> str:
+        return self.get("phone") or ""
+
+    @phone.setter
+    def phone(self, value: str) -> None:
+        self.set("phone", (value or "").strip())
+
+    @property
+    def display_name(self) -> str:
+        return self.get("display_name") or ""
+
+    @display_name.setter
+    def display_name(self, value: str) -> None:
+        self.set("display_name", value or "")
+
+    @property
+    def logged_in(self) -> bool:
+        return bool(self.token)
+
+    @property
+    def auto_sync(self) -> bool:
+        return bool(self.get("auto_sync", True))
+
+    @auto_sync.setter
+    def auto_sync(self, value: bool) -> None:
+        self.set("auto_sync", bool(value))
+
+    @property
+    def last_sync_at(self) -> int:
+        try:
+            return int(self.get("last_sync_at", 0))
+        except (TypeError, ValueError):
+            return 0
+
+    @last_sync_at.setter
+    def last_sync_at(self, value: int) -> None:
+        self.set("last_sync_at", int(value))
+
+    @property
+    def active_homework_id(self) -> int:
+        try:
+            return int(self.get("active_homework_id", 0))
+        except (TypeError, ValueError):
+            return 0
+
+    @active_homework_id.setter
+    def active_homework_id(self, value: int) -> None:
+        self.set("active_homework_id", int(value))
+
+    @property
+    def active_class_id(self) -> int:
+        try:
+            return int(self.get("active_class_id", 0))
+        except (TypeError, ValueError):
+            return 0
+
+    @active_class_id.setter
+    def active_class_id(self, value: int) -> None:
+        self.set("active_class_id", int(value))
+
+    @property
+    def export_dir(self) -> Path:
+        value = (self.get("export_dir") or "").strip()
+        return Path(value) if value else default_export_dir()
+
+    @export_dir.setter
+    def export_dir(self, value: str | Path) -> None:
+        self.set("export_dir", str(value))
+
+    @property
+    def scan_camera_index(self) -> int:
+        # 产品约定默认用索引 1（外接/后置），只有单摄像头时界面才降到 0
+        try:
+            return int(self.get("scan_camera_index", 1))
+        except (TypeError, ValueError):
+            return 1
+
+    @scan_camera_index.setter
+    def scan_camera_index(self, value: int) -> None:
+        self.set("scan_camera_index", int(value))
+
+    @property
+    def scan_sound(self) -> bool:
+        # 默认关闭：课堂里连续扫码时提示音很吵，需要时在设置里打开
+        return bool(self.get("scan_sound", False))
+
+    @scan_sound.setter
+    def scan_sound(self, value: bool) -> None:
+        self.set("scan_sound", bool(value))
+
+
+class AppContext:
+    """进程级单例：设置、数据目录、数据库与仓库都由它持有。"""
+
+    _instance: "AppContext | None" = None
+
+    def __init__(self, data_dir: Path | None = None):
+        self.data_dir = Path(data_dir) if data_dir else default_data_dir()
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.settings = Settings(self.data_dir / "settings.json")
+        self.db_path = self.data_dir / "wenshu-lite.db"
+        # 延迟导入：仅读设置（如日志/关于框）时不必拉起 requests 与数据库
+        from app.core.api import WenshuApi
+        from app.core.cloudfiles import CloudStorage
+        from app.core.repo import Repository
+        from app.core.store import Database
+        from app.core.sync import SyncEngine
+
+        self.db = Database(self.db_path)
+        self.api = WenshuApi(self.settings)
+        self.repo = Repository(self.db, self.settings)
+        self.sync = SyncEngine(self.repo, self.api, self.settings)
+        self.storage = CloudStorage(self.repo, self.api)
+
+    @classmethod
+    def instance(cls) -> "AppContext":
+        if cls._instance is None:
+            cls._instance = cls()
+        return cls._instance
+
+    def close(self) -> None:
+        self.db.close()
