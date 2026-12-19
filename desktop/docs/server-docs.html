@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>作业统计 · 服务端文档</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 56px;
+    font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    color: #141a21; line-height: 1.72; font-size: 14px;
+    background: radial-gradient(1200px 600px at 8% -5%, #dce9ff 0%, transparent 60%),
+                radial-gradient(900px 500px at 100% 0%, #e7f7f2 0%, transparent 55%),
+                #f6f8fe;
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: .5px; }
+  .sub { color: #5b6373; font-size: 13px; margin-bottom: 22px; }
+  section {
+    background: rgba(255,255,255,.82); border: 1px solid rgba(255,255,255,.9);
+    border-radius: 18px; padding: 18px 22px; margin-bottom: 14px;
+    box-shadow: 0 10px 26px rgba(72,96,150,.08);
+  }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  p, li { color: #333b47; }
+  code {
+    font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px;
+    background: #eef2fa; border-radius: 6px; padding: 1px 6px;
+  }
+  pre {
+    background: #101826; color: #dbe6f5; border-radius: 12px; padding: 14px 16px;
+    overflow: auto; font-size: 12.5px; line-height: 1.6;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(20,26,33,.08); }
+  th { color: #5b6373; font-weight: 600; }
+  .tag {
+    display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px;
+    background: rgba(47,107,255,.10); color: #1e4fd8; margin-right: 6px;
+  }
+  .ok { color: #1b7f3b; font-weight: 600; }
+  .warn { color: #b26a00; font-weight: 600; }
+  .danger { color: #c62828; font-weight: 600; }
+  footer { text-align: center; color: #8a93a5; font-size: 12px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>作业统计 · 服务端文档</h1>
+  <div class="sub">Windows 客户端 / Android 客户端共用 https://wenshu.cqjszx.cn 下的 <code>/api/v1</code> 接口</div>
+
+  <section>
+    <h2>1. 连通性检查</h2>
+    <p>设置页点「检测服务状态」会请求健康检查接口，正常返回示例：</p>
+    <pre><code>GET /api/v1/health
+
+{"ok":true,"ts":1797087012473,"db":true,"redis":true,
+ "smsConfigured":true,"pnvsConfigured":true}</code></pre>
+    <p><span class="ok">ok</span> 表示数据库可用；<code>db</code> / <code>redis</code> 分别是数据库与缓存；
+    <code>smsConfigured</code> 表示短信登录已配置。</p>
+  </section>
+
+  <section>
+    <h2>2. 登录与令牌</h2>
+    <ul>
+      <li><code>POST /api/v1/auth/sms/send</code> 发送验证码（60 秒冷却）。</li>
+      <li><code>POST /api/v1/auth/sms/verify</code> 校验验证码并返回 <code>token</code>（30 天有效）。</li>
+      <li>除健康检查与登录外，所有请求都要带 <code>Authorization: Bearer &lt;token&gt;</code>。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. 云存储空间</h2>
+    <p>导出的 Excel、二维码 PDF/图片会自动上传（设置里可关闭），手机与电脑共用同一个空间。</p>
+    <table>
+      <tr><th>接口</th><th>用途</th></tr>
+      <tr><td><code>POST /api/v1/files</code></td><td>加密信封上传（客户端导出文件）</td></tr>
+      <tr><td><code>POST /api/v1/files/raw</code></td><td>裸二进制上传（电脑端大文件）</td></tr>
+      <tr><td><code>GET /api/v1/files</code></td><td>列表，支持 <code>limit / before / category / q</code></td></tr>
+      <tr><td><code>GET /api/v1/files/{id}/download</code></td><td>下载（校验归属）</td></tr>
+      <tr><td><code>POST /api/v1/files/{id}/delete</code></td><td>删除（软删除 + 删除磁盘文件）</td></tr>
+      <tr><td><code>GET /api/v1/storage</code></td><td>用量与配额</td></tr>
+    </table>
+    <p>文件<b>不在网站目录里</b>：真实路径是服务器上的 <code>/www/wwwdata/wenshu_storage/</code>，
+    按 <code>&lt;账号哈希&gt;/&lt;年月&gt;/&lt;uuid&gt;.扩展名</code> 存放；nginx 没有任何 URL 能映射到它，
+    站点里的 <code>/storage</code> 还额外返回 404。因此<b>无法通过猜文件名访问</b>，只能带令牌走下载接口。</p>
+    <p>限额：单文件 24MB（信封）/ 28MB（裸二进制），单账号默认 512MB，全站默认 4GB。</p>
+  </section>
+
+  <section>
+    <h2>4. 同步与二维码</h2>
+    <ul>
+      <li>同步 <code>POST /api/v1/sync/push</code>、<code>GET /api/v1/sync/pull</code> 使用 AES-256-GCM 信封，
+        salt 前缀 <code>wenshu.cloud.v1.</code>，口令与二维码密钥一致。</li>
+      <li>学生二维码明文为 <code>版本 TAB 机构标识 TAB 学号 TAB 生成时间</code>，
+        密钥派生 <code>PBKDF2-HMAC-SHA256(口令牌, "wenshu.qr.v1."+口令, 60000 次)</code>。</li>
+      <li>两端口令与机构标识一致才能互扫；只改一端会导致「无效二维码（非本系统生成）」。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>5. 常见错误</h2>
+    <table>
+      <tr><th>现象</th><th>原因与处理</th></tr>
+      <tr><td><span class="warn">401</span> 缺少或无效的令牌</td><td>登录过期，重新用手机号登录即可。</td></tr>
+      <tr><td><span class="warn">413</span> 文件过大 / 空间不足</td><td>单个文件超限或账号配额用满，先删掉不用的云端文件。</td></tr>
+      <tr><td><span class="warn">400</span> 解密失败</td><td>服务端与客户端口令不一致，检查设置里的「二维码密钥」。</td></tr>
+      <tr><td>扫码提示无效二维码</td><td>二维码不是本系统生成、已损坏，或机构标识不匹配。</td></tr>
+      <tr><td>同步失败但网络正常</td><td>看设置页「待同步」数量；反复失败时在服务端查看 PHP 错误日志。</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>6. 服务端运维要点（管理员）</h2>
+    <ul>
+      <li>PHP 8.5 + MySQL 5.7 + Redis，入口 <code>/www/wwwroot/wenshu.cqjszx.cn/api/index.php</code>。</li>
+      <li>线上 <code>opcache.validate_timestamps=0</code>，<b>换完代码必须刷新 OPcache 或重启 PHP-FPM</b>。</li>
+      <li><code>.user.ini</code> 带 <code>chattr +i</code>，修改 <code>open_basedir</code> 前先解锁。</li>
+      <li>备份：<code>/www/backup/wenshu_api/</code>（代码与配置）与 <code>/www/backup/site/wenshu_storage/</code>（文件，每日）。</li>
+      <li>完整步骤见仓库 <code>server/README.md</code> 与 <code>docs/API.md</code>。</li>
+    </ul>
+  </section>
+
+  <footer>作业统计 Windows 客户端 · 本页随客户端离线可用</footer>
+</main>
+</body>
+</html>
