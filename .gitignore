@@ -1,0 +1,11 @@
+php/config.php
+php/config.local.php
+php/update.json
+.env
+.env.*
+.ssh/
+*.log
+*.pem
+*.key
+*.pfx
+*.p12
