@@ -1,0 +1,12 @@
+{
+  "name": "quirc",
+  "version": "1.0.0",
+  "description": "QR code decoding library by Daniel Beer",
+  "build": {
+    "srcDir": ".",
+    "flags": [
+      "-DQUIRC_FLOAT_TYPE=float",
+      "-DQUIRC_USE_TGMATH"
+    ]
+  }
+}

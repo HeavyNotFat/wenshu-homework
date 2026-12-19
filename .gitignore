@@ -1,0 +1,7 @@
+.pio/
+.vscode/
+.idea/
+diagnostics/
+__pycache__/
+*.pyc
+*.log
