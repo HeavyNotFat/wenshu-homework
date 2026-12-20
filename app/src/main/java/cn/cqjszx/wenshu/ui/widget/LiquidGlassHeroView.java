@@ -4,7 +4,6 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -43,15 +42,12 @@ public final class LiquidGlassHeroView extends LinearLayout {
     };
 
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-    private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-    private final Paint whiteBlobPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint blueBlobPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pinkBlobPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint touchPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint topGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bottomShadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tintRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bounds = new RectF();
     private final Path clipPath = new Path();
@@ -65,7 +61,6 @@ public final class LiquidGlassHeroView extends LinearLayout {
     private final int strokeColor;
     private final int highlightColor;
     private final int shadowColor;
-    private final int sheenColor;
 
     private boolean motionPaused;
     private float phase = 0.31f;
@@ -98,19 +93,15 @@ public final class LiquidGlassHeroView extends LinearLayout {
             strokeColor = ContextCompat.getColor(context, R.color.outline);
             highlightColor = 0;
             shadowColor = 0;
-            sheenColor = 0;
         } else {
             fillTop = ContextCompat.getColor(context, R.color.liquid_fill_top);
             fillBottom = ContextCompat.getColor(context, R.color.liquid_fill_bottom);
             strokeColor = ContextCompat.getColor(context, R.color.liquid_stroke);
             highlightColor = ContextCompat.getColor(context, R.color.liquid_highlight);
             shadowColor = ContextCompat.getColor(context, R.color.liquid_shadow);
-            sheenColor = ContextCompat.getColor(context, R.color.liquid_sheen);
         }
 
         fillPaint.setStyle(Paint.Style.FILL);
-        sheenPaint.setStyle(Paint.Style.FILL);
-        whiteBlobPaint.setStyle(Paint.Style.FILL);
         blueBlobPaint.setStyle(Paint.Style.FILL);
         pinkBlobPaint.setStyle(Paint.Style.FILL);
         touchPaint.setStyle(Paint.Style.FILL);
@@ -121,9 +112,6 @@ public final class LiquidGlassHeroView extends LinearLayout {
         borderPaint.setStyle(Paint.Style.STROKE);
         borderPaint.setStrokeWidth(dp(1f));
         borderPaint.setColor(strokeColor);
-        ringPaint.setStyle(Paint.Style.STROKE);
-        ringPaint.setStrokeWidth(dp(1.4f));
-        ringPaint.setColor(Color.WHITE);
         tintRingPaint.setStyle(Paint.Style.STROKE);
         tintRingPaint.setStrokeWidth(dp(1f));
         tintRingPaint.setColor(ContextCompat.getColor(context, R.color.primary));
@@ -269,20 +257,9 @@ public final class LiquidGlassHeroView extends LinearLayout {
             return;
         }
         float blobRadius = Math.max(h * 1.25f, dp(78));
-        float bandHalf = Math.max(h * 1.02f, dp(68));
-        int peakAlpha = Color.alpha(sheenColor);
-        sheenPaint.setShader(new LinearGradient(-bandHalf, 0f, bandHalf, 0f,
-                new int[]{ColorUtils.setAlphaComponent(Color.WHITE, 0),
-                        ColorUtils.setAlphaComponent(Color.WHITE, peakAlpha),
-                        ColorUtils.setAlphaComponent(Color.WHITE, 0)},
-                new float[]{0.22f, 0.5f, 0.78f}, Shader.TileMode.CLAMP));
         fillPaint.setShader(new LinearGradient(0f, 0f, 0f, h,
                 fillTop, fillBottom, Shader.TileMode.CLAMP));
-        whiteBlobPaint.setShader(new RadialGradient(0f, 0f, blobRadius,
-                new int[]{Color.WHITE, Color.WHITE,
-                        ColorUtils.setAlphaComponent(Color.WHITE, 0)},
-                new float[]{0f, 0.28f, 1f}, Shader.TileMode.CLAMP));
-        int blue = ContextCompat.getColor(getContext(), R.color.primary);
+        int blue = ContextCompat.getColor(getContext(), R.color.liquid_blue);
         blueBlobPaint.setShader(new RadialGradient(0f, 0f, blobRadius * 0.94f,
                 new int[]{blue, blue, ColorUtils.setAlphaComponent(blue, 0)},
                 new float[]{0f, 0.3f, 1f}, Shader.TileMode.CLAMP));
@@ -291,7 +268,7 @@ public final class LiquidGlassHeroView extends LinearLayout {
                 new int[]{pink, pink, ColorUtils.setAlphaComponent(pink, 0)},
                 new float[]{0f, 0.3f, 1f}, Shader.TileMode.CLAMP));
         touchPaint.setShader(new RadialGradient(0f, 0f, dp(92),
-                new int[]{Color.WHITE, ColorUtils.setAlphaComponent(Color.WHITE, 0)},
+                new int[]{blue, ColorUtils.setAlphaComponent(blue, 0)},
                 new float[]{0f, 1f}, Shader.TileMode.CLAMP));
         topGlowPaint.setShader(new LinearGradient(0f, 0f, Math.max(1f, w * 0.82f), 0f,
                 new int[]{highlightColor, ColorUtils.setAlphaComponent(highlightColor, 0)},
@@ -319,42 +296,28 @@ public final class LiquidGlassHeroView extends LinearLayout {
         float scrollX = scrollImpulse * w * 0.09f;
 
         canvas.drawRoundRect(bounds, radius, radius, fillPaint);
-        drawBlob(canvas, whiteBlobPaint,
-                w * (0.26f + 0.08f * (float) Math.sin(angle))
-                        + pullX * 0.7f + scrollX,
-                h * (0.18f + 0.16f * (float) Math.cos(angle * 0.8f)) + pullY * 0.6f,
-                30 + (int) (12 * (float) Math.sin(angle * 0.7f + 1.2f)) + (int) (18 * strength));
         drawBlob(canvas, blueBlobPaint,
                 w * (0.68f + 0.10f * (float) Math.cos(angle * 0.75f))
                         + pullX * 1.3f - scrollX,
                 h * (0.36f + 0.20f * (float) Math.sin(angle + 1.7f)) + pullY * 1.2f,
-                15 + (int) (5 * (float) Math.sin(angle + 0.4f)) + (int) (12 * strength));
+                (dark ? 32 : 20) + (int) (5 * (float) Math.sin(angle + 0.4f))
+                        + (int) (8 * strength));
         drawBlob(canvas, pinkBlobPaint,
                 w * (0.46f + 0.16f * (float) Math.sin(angle * 0.9f + 2.1f))
                         + pullX * 1.1f + scrollX * 0.6f,
                 h * (0.68f + 0.18f * (float) Math.cos(angle * 0.65f + 0.8f)) + pullY,
-                10 + (int) (4 * (float) Math.cos(angle * 0.8f)) + (int) (9 * strength));
-
-        shaderMatrix.reset();
-        shaderMatrix.setRotate(-20f + scrollImpulse * 7f
-                + (touchX - w / 2f) / Math.max(1f, w) * 14f * strength);
-        shaderMatrix.postTranslate(
-                w * 0.5f + w * 0.64f * (float) Math.sin(angle),
-                h * 0.5f + (touchY - h * 0.5f) * 0.18f * strength);
-        sheenPaint.getShader().setLocalMatrix(shaderMatrix);
-        canvas.drawRoundRect(bounds, radius, radius, sheenPaint);
+                (dark ? 18 : 12) + (int) (3 * (float) Math.cos(angle * 0.8f))
+                        + (int) (5 * strength));
 
         if (strength > 0.02f) {
             shaderMatrix.reset();
             shaderMatrix.setTranslate(touchX, touchY);
             touchPaint.getShader().setLocalMatrix(shaderMatrix);
-            touchPaint.setAlpha(Math.round((dark ? 68f : 54f) * strength));
+            touchPaint.setAlpha(Math.round((dark ? 30f : 20f) * strength));
             canvas.drawRoundRect(bounds, radius, radius, touchPaint);
             canvas.save();
             canvas.clipPath(clipPath);
-            ringPaint.setAlpha(Math.round(96f * strength));
-            canvas.drawCircle(touchX, touchY, dp(25) * (0.86f + 0.28f * strength), ringPaint);
-            tintRingPaint.setAlpha(Math.round(52f * strength));
+            tintRingPaint.setAlpha(Math.round(42f * strength));
             canvas.drawCircle(touchX, touchY, dp(29) * (0.86f + 0.28f * strength),
                     tintRingPaint);
             canvas.restore();

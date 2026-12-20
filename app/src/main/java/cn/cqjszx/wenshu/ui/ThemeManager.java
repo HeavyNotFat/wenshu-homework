@@ -1,9 +1,11 @@
 package cn.cqjszx.wenshu.ui;
 
+import androidx.appcompat.app.AppCompatDelegate;
+
 import cn.cqjszx.wenshu.R;
 import cn.cqjszx.wenshu.data.prefs.AppPrefs;
 
-/** 主题选择：只切换背景与玻璃观感，不重建业务页面。 */
+/** 主题选择与亮暗基调映射。 */
 public final class ThemeManager {
 
     public static final String AURORA = "aurora";
@@ -28,5 +30,15 @@ public final class ThemeManager {
             default:
                 return R.style.Theme_WenShu;
         }
+    }
+
+    public static int nightMode(String mode) {
+        if (AppPrefs.THEME_MODE_LIGHT.equals(mode)) {
+            return AppCompatDelegate.MODE_NIGHT_NO;
+        }
+        if (AppPrefs.THEME_MODE_DARK.equals(mode)) {
+            return AppCompatDelegate.MODE_NIGHT_YES;
+        }
+        return AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
     }
 }

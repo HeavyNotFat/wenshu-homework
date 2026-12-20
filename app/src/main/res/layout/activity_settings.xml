@@ -16,6 +16,7 @@
         app:title="@string/settings_title" />
 
     <ScrollView
+        android:id="@+id/settingsScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
@@ -115,13 +116,143 @@
                     android:text="@string/settings_display"
                     android:textAppearance="@style/TextAppearance.WenShu.Section" />
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/reduceTransparencySwitch"
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/settings_theme_mode"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="40dp"
-                    android:text="@string/settings_reduce_transparency" />
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/themeModeLight"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="3dp"
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardBackgroundColor="@android:color/transparent"
+                        app:cardCornerRadius="14dp"
+                        app:cardElevation="0dp"
+                        app:rippleColor="?attr/colorControlHighlight"
+                        app:strokeColor="@color/theme_mode_stroke"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical"
+                            android:padding="6dp">
+
+                            <cn.cqjszx.wenshu.ui.widget.ThemeModePreviewView
+                                android:layout_width="match_parent"
+                                android:layout_height="50dp"
+                                android:importantForAccessibility="no"
+                                app:themePreviewMode="light" />
+
+                            <TextView
+                                android:id="@+id/themeModeLightLabel"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:text="@string/theme_mode_light"
+                                android:textColor="@color/on_surface"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/themeModeDark"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="3dp"
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardBackgroundColor="@android:color/transparent"
+                        app:cardCornerRadius="14dp"
+                        app:cardElevation="0dp"
+                        app:rippleColor="?attr/colorControlHighlight"
+                        app:strokeColor="@color/theme_mode_stroke"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical"
+                            android:padding="6dp">
+
+                            <cn.cqjszx.wenshu.ui.widget.ThemeModePreviewView
+                                android:layout_width="match_parent"
+                                android:layout_height="50dp"
+                                android:importantForAccessibility="no"
+                                app:themePreviewMode="dark" />
+
+                            <TextView
+                                android:id="@+id/themeModeDarkLabel"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:text="@string/theme_mode_dark"
+                                android:textColor="@color/on_surface"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/themeModeSystem"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="3dp"
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardBackgroundColor="@android:color/transparent"
+                        app:cardCornerRadius="14dp"
+                        app:cardElevation="0dp"
+                        app:rippleColor="?attr/colorControlHighlight"
+                        app:strokeColor="@color/theme_mode_stroke"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical"
+                            android:padding="6dp">
+
+                            <cn.cqjszx.wenshu.ui.widget.ThemeModePreviewView
+                                android:layout_width="match_parent"
+                                android:layout_height="50dp"
+                                android:importantForAccessibility="no"
+                                app:themePreviewMode="system" />
+
+                            <TextView
+                                android:id="@+id/themeModeSystemLabel"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:text="@string/theme_mode_system"
+                                android:textColor="@color/on_surface"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -170,6 +301,14 @@
                         android:checkable="true"
                         android:text="@string/theme_slate" />
                 </com.google.android.material.chip.ChipGroup>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/reduceTransparencySwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:minHeight="40dp"
+                    android:text="@string/settings_reduce_transparency" />
             </cn.cqjszx.wenshu.ui.widget.GlassCardView>
 
             <cn.cqjszx.wenshu.ui.widget.GlassCardView

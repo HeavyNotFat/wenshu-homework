@@ -197,7 +197,11 @@
     <string name="settings_device">设备名</string>
     <string name="settings_display">显示</string>
     <string name="settings_reduce_transparency">减少透明效果</string>
-    <string name="settings_theme">主题</string>
+    <string name="settings_theme_mode">基调</string>
+    <string name="theme_mode_light">亮色</string>
+    <string name="theme_mode_dark">暗色</string>
+    <string name="theme_mode_system">跟随系统</string>
+    <string name="settings_theme">主题色</string>
     <string name="settings_scan_print">扫码与打印</string>
     <string name="settings_scan_sound">扫码成功提示音</string>
     <string name="settings_scan_vibration">扫码成功震动</string>

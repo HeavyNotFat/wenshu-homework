@@ -127,6 +127,8 @@
     <style name="Widget.WenShu.Button.Info" parent="Widget.WenShu.Button">
         <item name="backgroundTint">@color/button_info_fill</item>
         <item name="strokeColor">@color/button_info_stroke</item>
+        <item name="android:textColor">@color/button_info_text</item>
+        <item name="iconTint">@color/button_info_text</item>
     </style>
 
     <style name="Widget.WenShu.Button.Danger" parent="Widget.WenShu.Button">
@@ -161,15 +163,15 @@
     </style>
 
     <style name="Widget.WenShu.Button.Outlined.Positive" parent="Widget.WenShu.Button.Outlined">
-        <item name="android:textColor">@color/secondary</item>
+        <item name="android:textColor">@color/primary</item>
         <item name="strokeColor">@color/button_positive_stroke</item>
-        <item name="iconTint">@color/secondary</item>
+        <item name="iconTint">@color/primary</item>
     </style>
 
     <style name="Widget.WenShu.Button.Outlined.Info" parent="Widget.WenShu.Button.Outlined">
-        <item name="android:textColor">@color/tertiary</item>
+        <item name="android:textColor">@color/button_info_text</item>
         <item name="strokeColor">@color/button_info_stroke</item>
-        <item name="iconTint">@color/tertiary</item>
+        <item name="iconTint">@color/button_info_text</item>
     </style>
 
     <style name="Widget.WenShu.Button.Outlined.Danger" parent="Widget.WenShu.Button.Outlined">
@@ -201,13 +203,13 @@
     </style>
 
     <style name="Widget.WenShu.Button.Action.Positive" parent="Widget.WenShu.Button.Action">
-        <item name="android:textColor">@color/secondary</item>
-        <item name="iconTint">@color/secondary</item>
+        <item name="android:textColor">@color/primary</item>
+        <item name="iconTint">@color/primary</item>
     </style>
 
     <style name="Widget.WenShu.Button.Action.Info" parent="Widget.WenShu.Button.Action">
-        <item name="android:textColor">@color/tertiary</item>
-        <item name="iconTint">@color/tertiary</item>
+        <item name="android:textColor">@color/button_info_text</item>
+        <item name="iconTint">@color/button_info_text</item>
     </style>
 
     <style name="Widget.WenShu.Button.Action.Danger" parent="Widget.WenShu.Button.Action">
@@ -249,9 +251,9 @@
 
     <style name="Widget.WenShu.Button.Outlined.Compact.Info"
         parent="Widget.WenShu.Button.Outlined.Compact">
-        <item name="android:textColor">@color/tertiary</item>
+        <item name="android:textColor">@color/button_info_text</item>
         <item name="strokeColor">@color/button_info_stroke</item>
-        <item name="iconTint">@color/tertiary</item>
+        <item name="iconTint">@color/button_info_text</item>
     </style>
 
     <style name="Widget.WenShu.Button.Action.Compact" parent="Widget.WenShu.Button.Action">
@@ -262,14 +264,14 @@
 
     <style name="Widget.WenShu.Button.Action.Compact.Positive"
         parent="Widget.WenShu.Button.Action.Compact">
-        <item name="android:textColor">@color/secondary</item>
-        <item name="iconTint">@color/secondary</item>
+        <item name="android:textColor">@color/primary</item>
+        <item name="iconTint">@color/primary</item>
     </style>
 
     <style name="Widget.WenShu.Button.Action.Compact.Info"
         parent="Widget.WenShu.Button.Action.Compact">
-        <item name="android:textColor">@color/tertiary</item>
-        <item name="iconTint">@color/tertiary</item>
+        <item name="android:textColor">@color/button_info_text</item>
+        <item name="iconTint">@color/button_info_text</item>
     </style>
 
     <style name="Widget.WenShu.Button.Action.Compact.Muted"
