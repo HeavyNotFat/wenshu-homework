@@ -49,6 +49,8 @@ install -o www -g www -m 644 update.json $SITE/api/update.json
 
 `update.json` 字段：`versionCode`、`versionName`、`url`、`notes`、`size`。参照 `server/php/update.example.json`。
 
+旧 3.8 安装包只比较 versionCode。服务端对不带 `X-WenShu-Build: 20261220-ui` 的请求返回兼容用的 `"versionCode": 31`；带这个构建标记的新包会拿到真实的 `versionCode: 30`，安装后不会反复提示更新。
+
 ## 阿里云登录服务
 
 - 短信验证码由 `dypnsapi` 的 `SendSmsVerifyCode` 发送，并由 `CheckSmsVerifyCode` 核验。
