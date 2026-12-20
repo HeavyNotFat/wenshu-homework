@@ -662,6 +662,11 @@ function handle_app_latest(): void
     if (!is_array($data)) {
         fail(500, '更新信息格式错误');
     }
+    // 旧 3.8 安装只比较 versionCode，没有这个构建标记时给一次兼容用的更高版本号。
+    $clientBuild = (string) ($_SERVER['HTTP_X_WENSHU_BUILD'] ?? '');
+    if ($clientBuild !== '20261220-ui' && (int) ($data['versionCode'] ?? 0) === 30) {
+        $data['versionCode'] = 31;
+    }
     json_out(200, $data);
 }
 

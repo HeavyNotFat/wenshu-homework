@@ -1,4 +1,4 @@
-﻿# 服务端部署与运维
+# 服务端部署与运维
 
 线上 API 地址为 `https://wenshu.cqjszx.cn/api/v1/`，入口由 nginx 转给 PHP-FPM。当前环境使用 PHP 8.5、MySQL 5.7 和 Redis 7。本分支只包含服务端源码和部署文件，真实的 `config.php`、`update.json`、SSH 密钥、数据库口令和 AccessKey 不入库。
 
@@ -52,6 +52,8 @@ install -o www -g www -m 644 update.json $SITE/api/update.json
 ```
 
 `update.json` 字段：`versionCode`、`versionName`、`url`、`notes`、`size`。参照 `php/update.example.json`。
+
+旧 3.8 安装包只比较 versionCode。服务端对不带 `X-WenShu-Build: 20261220-ui` 的请求返回兼容用的 `"versionCode": 31`；带这个构建标记的新包会拿到真实的 `versionCode: 30`，安装后不会反复提示更新。
 
 ## 阿里云登录服务
 
