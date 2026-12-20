@@ -31,6 +31,10 @@ import cn.cqjszx.wenshu.util.Callback;
 
 public final class AppUpdater {
 
+    private static final String BUILD_MARKER_HEADER = "X-WenShu-Build";
+    // 服务端用这个标记让已安装本构建的 3.8 客户端只看到真实版本号，避免同版本更新循环。
+    private static final String BUILD_MARKER = "20261220-ui";
+
     public static final class Update {
         public final int versionCode;
         public final String versionName;
@@ -258,6 +262,7 @@ public final class AppUpdater {
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("User-Agent", "WenShu/" + BuildConfig.VERSION_NAME);
+        connection.setRequestProperty(BUILD_MARKER_HEADER, BUILD_MARKER);
         return connection;
     }
 

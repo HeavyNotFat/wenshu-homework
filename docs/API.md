@@ -344,3 +344,5 @@ GET /api/v1/app/latest
 客户端用设置里的云端基地址拼出这个地址，直接向 `https://wenshu.cqjszx.cn` 查询；
 打开应用时自动检查一次，发现 `versionCode` 大于当前安装包就弹出确认框，确认后下载 APK 并调起安装。
 设置页也保留手动检查入口。服务端读取 `api/update.json`，APK 放在站点 `download/` 目录下。
+
+安装包版本号仍为 3.8（versionCode 30）时，旧 3.8 客户端只比较 versionCode。服务端对不带 `X-WenShu-Build: 20261220-ui` 的请求返回兼容用的 `"versionCode": 31`，让旧安装包触发一次更新提示；当前构建携带该请求头，拿到 `update.json` 中真实的 `versionCode: 30`，安装后不会再次提示。
