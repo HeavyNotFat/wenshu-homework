@@ -27,6 +27,7 @@ public final class AppPrefs {
     private static final String KEY_DEVICE_ID = "device_id";
     private static final String KEY_REDUCE_TRANSPARENCY = "reduce_transparency";
     private static final String KEY_THEME = "app_theme";
+    private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_PHONE = "phone";
     private static final String KEY_AUTH_SKIPPED = "auth_skipped";
     private static final String KEY_CLASS_DB_SPLIT = "class_db_split_v1";
@@ -35,6 +36,10 @@ public final class AppPrefs {
     private static final String KEY_SCANNER_NAME = "scanner_name";
 
     private final SharedPreferences prefs;
+
+    public static final String THEME_MODE_SYSTEM = "system";
+    public static final String THEME_MODE_LIGHT = "light";
+    public static final String THEME_MODE_DARK = "dark";
 
     public AppPrefs(Context context) {
         this.prefs = context.getApplicationContext()
@@ -211,6 +216,22 @@ public final class AppPrefs {
 
     public void setTheme(String theme) {
         prefs.edit().putString(KEY_THEME, theme == null ? "aurora" : theme).apply();
+    }
+
+    /** 界面亮暗基调，未设置时跟随系统。 */
+    public String getThemeMode() {
+        return normalizeThemeMode(prefs.getString(KEY_THEME_MODE, THEME_MODE_SYSTEM));
+    }
+
+    public void setThemeMode(String mode) {
+        prefs.edit().putString(KEY_THEME_MODE, normalizeThemeMode(mode)).apply();
+    }
+
+    private static String normalizeThemeMode(String mode) {
+        if (THEME_MODE_LIGHT.equals(mode) || THEME_MODE_DARK.equals(mode)) {
+            return mode;
+        }
+        return THEME_MODE_SYSTEM;
     }
 
     /** 设备标识：首次生成后固定，用于服务端去重与多设备合并。 */

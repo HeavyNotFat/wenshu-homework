@@ -2,11 +2,17 @@ package cn.cqjszx.wenshu.ui;
 
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
 
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 
 import cn.cqjszx.wenshu.R;
@@ -66,6 +72,7 @@ public class SettingsActivity extends BaseActivity {
                 recreate();
             }
         });
+        setupThemeModeOptions();
         binding.themeAurora.setChecked(ThemeManager.AURORA.equals(prefs.getTheme()));
         binding.themeMint.setChecked(ThemeManager.MINT.equals(prefs.getTheme()));
         binding.themeSunset.setChecked(ThemeManager.SUNSET.equals(prefs.getTheme()));
@@ -102,6 +109,54 @@ public class SettingsActivity extends BaseActivity {
 
         setupQrLayoutChips();
         refreshStatus();
+    }
+
+    private void setupThemeModeOptions() {
+        binding.themeModeLight.setOnClickListener(v ->
+                selectThemeMode(AppPrefs.THEME_MODE_LIGHT));
+        binding.themeModeDark.setOnClickListener(v ->
+                selectThemeMode(AppPrefs.THEME_MODE_DARK));
+        binding.themeModeSystem.setOnClickListener(v ->
+                selectThemeMode(AppPrefs.THEME_MODE_SYSTEM));
+        renderThemeModeOptions(prefs.getThemeMode());
+    }
+
+    private void selectThemeMode(String mode) {
+        if (mode.equals(prefs.getThemeMode())) {
+            return;
+        }
+        prefs.setThemeMode(mode);
+        renderThemeModeOptions(mode);
+        AppCompatDelegate.setDefaultNightMode(ThemeManager.nightMode(mode));
+    }
+
+    private void renderThemeModeOptions(String mode) {
+        renderThemeModeOption(binding.themeModeLight, binding.themeModeLightLabel,
+                AppPrefs.THEME_MODE_LIGHT.equals(mode));
+        renderThemeModeOption(binding.themeModeDark, binding.themeModeDarkLabel,
+                AppPrefs.THEME_MODE_DARK.equals(mode));
+        renderThemeModeOption(binding.themeModeSystem, binding.themeModeSystemLabel,
+                AppPrefs.THEME_MODE_SYSTEM.equals(mode));
+    }
+
+    private void renderThemeModeOption(MaterialCardView card, TextView label, boolean selected) {
+        card.setCheckable(true);
+        card.setChecked(selected);
+        card.setCheckedIconTint(ColorStateList.valueOf(ContextCompat.getColor(this,
+                R.color.primary)));
+        card.setCheckedIconSize(dp(18));
+        card.setCheckedIconMargin(dp(4));
+        card.setStrokeColor(ColorStateList.valueOf(ContextCompat.getColor(this,
+                selected ? R.color.primary : R.color.theme_mode_stroke)));
+        card.setStrokeWidth(dp(selected ? 2 : 1));
+        card.setCardBackgroundColor(selected
+                ? ContextCompat.getColor(this, R.color.theme_mode_fill) : Color.TRANSPARENT);
+        label.setTextColor(ContextCompat.getColor(this,
+                selected ? R.color.primary : R.color.on_surface));
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @Override

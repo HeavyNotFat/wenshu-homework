@@ -2,6 +2,8 @@ package cn.cqjszx.wenshu;
 
 import android.app.Application;
 
+import androidx.appcompat.app.AppCompatDelegate;
+
 import java.io.File;
 
 import cn.cqjszx.wenshu.auth.AuthManager;
@@ -17,6 +19,7 @@ import cn.cqjszx.wenshu.data.prefs.AppPrefs;
 import cn.cqjszx.wenshu.data.presets.PresetStore;
 import cn.cqjszx.wenshu.data.repo.AppRepository;
 import cn.cqjszx.wenshu.net.SyncEngine;
+import cn.cqjszx.wenshu.ui.ThemeManager;
 import cn.cqjszx.wenshu.util.AppExecutors;
 import cn.cqjszx.wenshu.util.AutoSync;
 
@@ -44,6 +47,7 @@ public class WenShuApp extends Application {
         instance = this;
         executors = new AppExecutors();
         prefs = new AppPrefs(this);
+        AppCompatDelegate.setDefaultNightMode(ThemeManager.nightMode(prefs.getThemeMode()));
         AppDatabase database = AppDatabase.get(this);
         ClassDatabaseStore classStore = new ClassDatabaseStore(this, database);
         repository = new AppRepository(database, classStore, prefs, executors);

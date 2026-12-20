@@ -9,4 +9,12 @@
         <attr name="glassTopOnly" format="boolean" />
         <attr name="glassRadius" format="dimension" />
     </declare-styleable>
+
+    <declare-styleable name="ThemeModePreviewView">
+        <attr name="themePreviewMode" format="enum">
+            <enum name="system" value="0" />
+            <enum name="light" value="1" />
+            <enum name="dark" value="2" />
+        </attr>
+    </declare-styleable>
 </resources>

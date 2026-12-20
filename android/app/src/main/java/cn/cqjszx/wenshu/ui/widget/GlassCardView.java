@@ -3,11 +3,9 @@ package cn.cqjszx.wenshu.ui.widget;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.util.AttributeSet;
@@ -19,9 +17,9 @@ import androidx.core.content.ContextCompat;
 import cn.cqjszx.wenshu.R;
 
 /**
- * 玻璃卡片：把 glassmorphism 的四个要素做成一个可复用控件。
+ * 玻璃卡片：用克制的渐变、边缘和描边提供层次。
  *
- * <p>半透明渐变填充（透）+ 顶部受光边（边缘高光）+ 1dp 描边（玻璃边缘）+ 环境阴影（悬浮感）。
+ * <p>不再在卡片内部铺白色光斑或斜向反光，避免在亮色背景上变成一片发白的玻璃。
  * 主题里 {@code glassOpaque=true} 时退化为不透明表面，满足「减少透明效果」的无障碍要求。
  *
  * <p>描边与高光在子控件之后绘制，避免被内容压住；整体按圆角裁剪，
@@ -33,10 +31,6 @@ public final class GlassCardView extends LinearLayout {
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint whiteBlobPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint blueBlobPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pinkBlobPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bounds = new RectF();
     private final Path shape = new Path();
     private final float[] radii = new float[8];
@@ -92,10 +86,6 @@ public final class GlassCardView extends LinearLayout {
         shadePaint.setStyle(Paint.Style.STROKE);
         shadePaint.setStrokeWidth(dp(1));
         shadePaint.setColor(ContextCompat.getColor(context, R.color.liquid_shadow));
-        sheenPaint.setStyle(Paint.Style.FILL);
-        whiteBlobPaint.setStyle(Paint.Style.FILL);
-        blueBlobPaint.setStyle(Paint.Style.FILL);
-        pinkBlobPaint.setStyle(Paint.Style.FILL);
 
         setWillNotDraw(false);
         setClipToPadding(false);
@@ -139,32 +129,10 @@ public final class GlassCardView extends LinearLayout {
         fillPaint.setShader(new LinearGradient(0, bounds.top, 0,
                 Math.max(bounds.top + 1, bounds.bottom), fillTop, fillBottom,
                 Shader.TileMode.CLAMP));
-        float highlightEnd = bounds.left + bounds.width() * 0.72f;
+        float highlightEnd = bounds.left + bounds.width() * 0.58f;
         highlightPaint.setShader(new LinearGradient(bounds.left, 0,
                 Math.max(bounds.left + 1, highlightEnd), 0,
                 highlightColor, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        if (!opaque) {
-            float width = Math.max(1f, (float) w);
-            float height = Math.max(1f, (float) h);
-            float reach = Math.max(width, height);
-            int softWhite = Color.argb(38, 255, 255, 255);
-            int softBlue = ContextCompat.getColor(getContext(), R.color.primary);
-            softBlue = Color.argb(30, Color.red(softBlue), Color.green(softBlue),
-                    Color.blue(softBlue));
-            int softPink = ContextCompat.getColor(getContext(), R.color.liquid_pink);
-            softPink = Color.argb(18, Color.red(softPink), Color.green(softPink),
-                    Color.blue(softPink));
-            sheenPaint.setShader(new LinearGradient(-width * 0.18f, height * 0.05f,
-                    width * 0.95f, height * 0.95f,
-                    new int[]{0x00FFFFFF, 0x24FFFFFF, 0x00FFFFFF},
-                    new float[]{0.18f, 0.5f, 0.82f}, Shader.TileMode.CLAMP));
-            whiteBlobPaint.setShader(new RadialGradient(width * 0.24f, height * 0.12f,
-                    reach * 0.72f, softWhite, 0x00FFFFFF, Shader.TileMode.CLAMP));
-            blueBlobPaint.setShader(new RadialGradient(width * 0.82f, height * 0.86f,
-                    reach * 0.68f, softBlue, 0x00FFFFFF, Shader.TileMode.CLAMP));
-            pinkBlobPaint.setShader(new RadialGradient(width * 0.16f, height * 0.92f,
-                    reach * 0.62f, softPink, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        }
         invalidateOutline();
     }
 
@@ -175,15 +143,6 @@ public final class GlassCardView extends LinearLayout {
             return;
         }
         canvas.drawPath(shape, fillPaint);
-        if (!opaque) {
-            canvas.save();
-            canvas.clipPath(shape);
-            canvas.drawRect(bounds, whiteBlobPaint);
-            canvas.drawRect(bounds, blueBlobPaint);
-            canvas.drawRect(bounds, pinkBlobPaint);
-            canvas.drawRect(bounds, sheenPaint);
-            canvas.restore();
-        }
     }
 
     @Override
@@ -193,7 +152,7 @@ public final class GlassCardView extends LinearLayout {
             return;
         }
         if (!opaque) {
-            // 顶部受光边：靠左更亮，向右渐隐
+            // 只保留很窄的一段冷色边缘光，向右渐隐
             canvas.drawLine(bounds.left + radius * 0.6f, bounds.top + dp(0.5f),
                     bounds.right - radius * 0.6f, bounds.top + dp(0.5f), highlightPaint);
             // 底部暗边：给面板一点厚度

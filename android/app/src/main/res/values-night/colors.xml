@@ -37,20 +37,24 @@
     <color name="glass_highlight">#26FFFFFF</color>
     <color name="control_outline">#97A3B4</color>
     <color name="docs_background">#0F141B</color>
-    <color name="liquid_fill_top">#2EFFFFFF</color>
-    <color name="liquid_fill_bottom">#12FFFFFF</color>
-    <color name="liquid_stroke">#4DFFFFFF</color>
-    <color name="liquid_highlight">#80FFFFFF</color>
+    <color name="liquid_fill_top">#24FFFFFF</color>
+    <color name="liquid_fill_bottom">#0FFFFFFF</color>
+    <color name="liquid_stroke">#29FFFFFF</color>
+    <color name="liquid_highlight">#2BD5E5FF</color>
     <color name="liquid_shadow">#33000000</color>
-    <color name="liquid_sheen">#33FFFFFF</color>
-    <color name="liquid_pink">#FF9ECD</color>
+    <color name="liquid_blue">#3E62B3</color>
+    <color name="liquid_pink">#85516F</color>
+
+    <color name="theme_mode_fill">#24A9C6FF</color>
+    <color name="theme_mode_stroke">#29FFFFFF</color>
 
     <color name="button_primary_fill">#2F6BEA</color>
     <color name="button_primary_stroke">#66A9C6FF</color>
-    <color name="button_positive_fill">#0F766E</color>
-    <color name="button_positive_stroke">#667BD8C6</color>
-    <color name="button_info_fill">#B45309</color>
-    <color name="button_info_stroke">#66FFB870</color>
+    <color name="button_positive_fill">#2F6BEA</color>
+    <color name="button_positive_stroke">#66A9C6FF</color>
+    <color name="button_info_fill">#202B3A</color>
+    <color name="button_info_stroke">#4D5B70</color>
+    <color name="button_info_text">#DCE5F2</color>
     <color name="button_danger_fill">#B91C1C</color>
     <color name="button_danger_stroke">#66FFB4AB</color>
     <color name="button_on_fill">#FFFFFF</color>
@@ -58,4 +62,3 @@
     <color name="button_outline_text">#E2E6EC</color>
     <color name="dropdown_fill">#F7141A24</color>
 </resources>
-

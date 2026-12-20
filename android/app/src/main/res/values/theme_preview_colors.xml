@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="theme_preview_light_bg_top">#FCFDFF</color>
+    <color name="theme_preview_light_bg_bottom">#E8EFF9</color>
+    <color name="theme_preview_light_card">#FFFFFF</color>
+    <color name="theme_preview_light_card_border">#D5DFEE</color>
+    <color name="theme_preview_light_ink">#28364B</color>
+    <color name="theme_preview_light_accent">#2F6FEB</color>
+
+    <color name="theme_preview_dark_bg_top">#1B2638</color>
+    <color name="theme_preview_dark_bg_bottom">#0E141E</color>
+    <color name="theme_preview_dark_card">#253145</color>
+    <color name="theme_preview_dark_card_border">#3B4B62</color>
+    <color name="theme_preview_dark_ink">#D7E2F5</color>
+    <color name="theme_preview_dark_accent">#8FB8FF</color>
+</resources>
